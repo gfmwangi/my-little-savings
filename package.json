@@ -18,7 +18,9 @@
     "prisma:emit": "npm run prisma:emit --workspace backend",
     "prisma:format": "npm run prisma:format --workspace backend",
     "prisma:plan": "npm run prisma:plan --workspace backend",
-    "prisma:verify": "npm run prisma:verify --workspace backend"
+    "prisma:verify": "npm run prisma:verify --workspace backend",
+    "test": "npm run test --workspace backend",
+    "test:integration": "npm run test:integration --workspace backend"
   },
   "devDependencies": {
     "concurrently": "^10.1.0"

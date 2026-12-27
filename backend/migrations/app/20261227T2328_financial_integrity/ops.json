@@ -1,0 +1,1762 @@
+[
+  {
+    "id": "schema.public",
+    "label": "Create schema \"public\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Create schema \"public\"",
+        "sql": "CREATE SCHEMA IF NOT EXISTS \"public\"",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "table.goal_allocations",
+    "label": "Create table \"goal_allocations\"",
+    "summary": "Creates table \"goal_allocations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "goal_allocations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"goal_allocations\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"goal_allocations\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"goal_allocations\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"goal_allocations\"",
+        "sql": "CREATE TABLE \"public\".\"goal_allocations\" (\n  \"allocatedMinorUnits\" int8 NOT NULL,\n  \"createdAt\" timestamptz(3) NOT NULL,\n  \"goalId\" uuid,\n  \"id\" uuid NOT NULL,\n  \"transactionId\" uuid NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"goal_allocation_positive_amount_e0effb8a\" CHECK (\"allocatedMinorUnits\" > 0)\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"goal_allocations\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"goal_allocations\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"goal_allocations\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.savings_goals",
+    "label": "Create table \"savings_goals\"",
+    "summary": "Creates table \"savings_goals\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "savings_goals"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"savings_goals\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"savings_goals\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"savings_goals\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"savings_goals\"",
+        "sql": "CREATE TABLE \"public\".\"savings_goals\" (\n  \"createdAt\" timestamptz(3) NOT NULL,\n  \"id\" uuid NOT NULL,\n  \"name\" text NOT NULL,\n  \"ownerId\" uuid NOT NULL,\n  \"status\" text DEFAULT 'active' NOT NULL,\n  \"targetAmount\" int8 NOT NULL,\n  \"targetDate\" date,\n  \"updatedAt\" timestamptz(3) NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"savings_goal_positive_target_51e54b7f\" CHECK (\"targetAmount\" > 0),\n  CONSTRAINT \"savings_goals_status_check_98161d82\" CHECK (\"status\" IN ('active', 'completed', 'archived'))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"savings_goals\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"savings_goals\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"savings_goals\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.savings_transactions",
+    "label": "Create table \"savings_transactions\"",
+    "summary": "Creates table \"savings_transactions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "savings_transactions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"savings_transactions\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"savings_transactions\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"savings_transactions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"savings_transactions\"",
+        "sql": "CREATE TABLE \"public\".\"savings_transactions\" (\n  \"amountMinorUnits\" int8 NOT NULL,\n  \"createdAt\" timestamptz(3) NOT NULL,\n  \"description\" text,\n  \"id\" uuid NOT NULL,\n  \"ownerId\" uuid NOT NULL,\n  \"reversedTransactionId\" uuid,\n  \"type\" text NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"savings_transaction_positive_amount_b58837b3\" CHECK (\"amountMinorUnits\" > 0),\n  CONSTRAINT \"savings_transactions_type_check_82778b21\" CHECK (\"type\" IN ('deposit', 'withdrawal', 'reversal', 'adjustment'))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"savings_transactions\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"savings_transactions\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"savings_transactions\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.users",
+    "label": "Create table \"users\"",
+    "summary": "Creates table \"users\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "users"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"users\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"users\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"users\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"users\"",
+        "sql": "CREATE TABLE \"public\".\"users\" (\n  \"createdAt\" timestamptz(3) NOT NULL,\n  \"email\" text NOT NULL,\n  \"id\" uuid NOT NULL,\n  \"passwordHash\" text NOT NULL,\n  \"updatedAt\" timestamptz(3) NOT NULL,\n  \"username\" text NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"users\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"users\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"users\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "unique.users.users_email_key",
+    "label": "Add unique constraint on \"users\" (email)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "users_email_key",
+        "table": "users"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"users_email_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "users_email_key",
+          "public",
+          "\"public\".\"users\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"users_email_key\" on \"users\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"users_email_key\"",
+        "sql": "ALTER TABLE \"public\".\"users\" ADD CONSTRAINT \"users_email_key\" UNIQUE (\"email\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"users_email_key\" exists on (email)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "users_email_key",
+          "public",
+          "\"public\".\"users\"",
+          "u",
+          "[\"email\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.users.users_username_key",
+    "label": "Add unique constraint on \"users\" (username)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "users_username_key",
+        "table": "users"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"users_username_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "users_username_key",
+          "public",
+          "\"public\".\"users\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"users_username_key\" on \"users\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"users_username_key\"",
+        "sql": "ALTER TABLE \"public\".\"users\" ADD CONSTRAINT \"users_username_key\" UNIQUE (\"username\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"users_username_key\" exists on (username)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "users_username_key",
+          "public",
+          "\"public\".\"users\"",
+          "u",
+          "[\"username\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.goal_allocations.goal_allocation_goal_8733343e",
+    "label": "Create index \"goal_allocation_goal_8733343e\" on \"goal_allocations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "goal_allocation_goal_8733343e",
+        "table": "goal_allocations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"goal_allocation_goal_8733343e\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"goal_allocation_goal_8733343e\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"goal_allocation_goal_8733343e\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"goal_allocation_goal_8733343e\"",
+        "sql": "CREATE INDEX \"goal_allocation_goal_8733343e\" ON \"public\".\"goal_allocations\" (\"goalId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"goal_allocation_goal_8733343e\" exists on \"goal_allocations\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"goal_allocation_goal_8733343e\"",
+          "i",
+          "I",
+          "\"public\".\"goal_allocations\"",
+          "btree",
+          "[\"goalId\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.goal_allocations.goal_allocation_transaction_d3180832",
+    "label": "Create index \"goal_allocation_transaction_d3180832\" on \"goal_allocations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "goal_allocation_transaction_d3180832",
+        "table": "goal_allocations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"goal_allocation_transaction_d3180832\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"goal_allocation_transaction_d3180832\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"goal_allocation_transaction_d3180832\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"goal_allocation_transaction_d3180832\"",
+        "sql": "CREATE INDEX \"goal_allocation_transaction_d3180832\" ON \"public\".\"goal_allocations\" (\"transactionId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"goal_allocation_transaction_d3180832\" exists on \"goal_allocations\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"goal_allocation_transaction_d3180832\"",
+          "i",
+          "I",
+          "\"public\".\"goal_allocations\"",
+          "btree",
+          "[\"transactionId\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.savings_goals.savings_goal_owner_status_616923ce",
+    "label": "Create index \"savings_goal_owner_status_616923ce\" on \"savings_goals\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "savings_goal_owner_status_616923ce",
+        "table": "savings_goals"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"savings_goal_owner_status_616923ce\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"savings_goal_owner_status_616923ce\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"savings_goal_owner_status_616923ce\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"savings_goal_owner_status_616923ce\"",
+        "sql": "CREATE INDEX \"savings_goal_owner_status_616923ce\" ON \"public\".\"savings_goals\" (\"ownerId\", \"status\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"savings_goal_owner_status_616923ce\" exists on \"savings_goals\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"savings_goal_owner_status_616923ce\"",
+          "i",
+          "I",
+          "\"public\".\"savings_goals\"",
+          "btree",
+          "[\"ownerId\",\"status\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.savings_goals.savings_goals_ownerId_idx_e2d0c1ef",
+    "label": "Create index \"savings_goals_ownerId_idx_e2d0c1ef\" on \"savings_goals\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "savings_goals_ownerId_idx_e2d0c1ef",
+        "table": "savings_goals"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"savings_goals_ownerId_idx_e2d0c1ef\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"savings_goals_ownerId_idx_e2d0c1ef\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"savings_goals_ownerId_idx_e2d0c1ef\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"savings_goals_ownerId_idx_e2d0c1ef\"",
+        "sql": "CREATE INDEX \"savings_goals_ownerId_idx_e2d0c1ef\" ON \"public\".\"savings_goals\" (\"ownerId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"savings_goals_ownerId_idx_e2d0c1ef\" exists on \"savings_goals\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"savings_goals_ownerId_idx_e2d0c1ef\"",
+          "i",
+          "I",
+          "\"public\".\"savings_goals\"",
+          "btree",
+          "[\"ownerId\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.savings_transactions.savings_transaction_owner_created_ffd2310a",
+    "label": "Create index \"savings_transaction_owner_created_ffd2310a\" on \"savings_transactions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "savings_transaction_owner_created_ffd2310a",
+        "table": "savings_transactions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"savings_transaction_owner_created_ffd2310a\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"savings_transaction_owner_created_ffd2310a\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"savings_transaction_owner_created_ffd2310a\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"savings_transaction_owner_created_ffd2310a\"",
+        "sql": "CREATE INDEX \"savings_transaction_owner_created_ffd2310a\" ON \"public\".\"savings_transactions\" (\"ownerId\", \"createdAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"savings_transaction_owner_created_ffd2310a\" exists on \"savings_transactions\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"savings_transaction_owner_created_ffd2310a\"",
+          "i",
+          "I",
+          "\"public\".\"savings_transactions\"",
+          "btree",
+          "[\"ownerId\",\"createdAt\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.savings_transactions.savings_transaction_reversal_a551ec81",
+    "label": "Create index \"savings_transaction_reversal_a551ec81\" on \"savings_transactions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "savings_transaction_reversal_a551ec81",
+        "table": "savings_transactions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"savings_transaction_reversal_a551ec81\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"savings_transaction_reversal_a551ec81\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"savings_transaction_reversal_a551ec81\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"savings_transaction_reversal_a551ec81\"",
+        "sql": "CREATE INDEX \"savings_transaction_reversal_a551ec81\" ON \"public\".\"savings_transactions\" (\"reversedTransactionId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"savings_transaction_reversal_a551ec81\" exists on \"savings_transactions\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"savings_transaction_reversal_a551ec81\"",
+          "i",
+          "I",
+          "\"public\".\"savings_transactions\"",
+          "btree",
+          "[\"reversedTransactionId\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.savings_transactions.savings_transactions_ownerId_idx_e2d0c1ef",
+    "label": "Create index \"savings_transactions_ownerId_idx_e2d0c1ef\" on \"savings_transactions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "savings_transactions_ownerId_idx_e2d0c1ef",
+        "table": "savings_transactions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"savings_transactions_ownerId_idx_e2d0c1ef\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"savings_transactions_ownerId_idx_e2d0c1ef\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"savings_transactions_ownerId_idx_e2d0c1ef\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"savings_transactions_ownerId_idx_e2d0c1ef\"",
+        "sql": "CREATE INDEX \"savings_transactions_ownerId_idx_e2d0c1ef\" ON \"public\".\"savings_transactions\" (\"ownerId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"savings_transactions_ownerId_idx_e2d0c1ef\" exists on \"savings_transactions\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"savings_transactions_ownerId_idx_e2d0c1ef\"",
+          "i",
+          "I",
+          "\"public\".\"savings_transactions\"",
+          "btree",
+          "[\"ownerId\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.goal_allocations.goal_allocations_goalId_fkey",
+    "label": "Add foreign key \"goal_allocations_goalId_fkey\" on \"goal_allocations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "goal_allocations_goalId_fkey",
+        "table": "goal_allocations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"goal_allocations_goalId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "goal_allocations_goalId_fkey",
+          "public",
+          "\"public\".\"goal_allocations\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"goal_allocations_goalId_fkey\" on \"goal_allocations\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"goal_allocations_goalId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"goal_allocations\"\nADD CONSTRAINT \"goal_allocations_goalId_fkey\"\nFOREIGN KEY (\"goalId\")\nREFERENCES \"public\".\"savings_goals\" (\"id\")\nON DELETE SET NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"goal_allocations_goalId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "goal_allocations_goalId_fkey",
+          "public",
+          "\"public\".\"goal_allocations\"",
+          "f",
+          "[\"goalId\"]",
+          "\"public\".\"savings_goals\"",
+          "[\"id\"]",
+          "n",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.goal_allocations.goal_allocations_transactionId_fkey",
+    "label": "Add foreign key \"goal_allocations_transactionId_fkey\" on \"goal_allocations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "goal_allocations_transactionId_fkey",
+        "table": "goal_allocations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"goal_allocations_transactionId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "goal_allocations_transactionId_fkey",
+          "public",
+          "\"public\".\"goal_allocations\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"goal_allocations_transactionId_fkey\" on \"goal_allocations\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"goal_allocations_transactionId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"goal_allocations\"\nADD CONSTRAINT \"goal_allocations_transactionId_fkey\"\nFOREIGN KEY (\"transactionId\")\nREFERENCES \"public\".\"savings_transactions\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"goal_allocations_transactionId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "goal_allocations_transactionId_fkey",
+          "public",
+          "\"public\".\"goal_allocations\"",
+          "f",
+          "[\"transactionId\"]",
+          "\"public\".\"savings_transactions\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.savings_goals.savings_goals_ownerId_fkey",
+    "label": "Add foreign key \"savings_goals_ownerId_fkey\" on \"savings_goals\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "savings_goals_ownerId_fkey",
+        "table": "savings_goals"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"savings_goals_ownerId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "savings_goals_ownerId_fkey",
+          "public",
+          "\"public\".\"savings_goals\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"savings_goals_ownerId_fkey\" on \"savings_goals\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"savings_goals_ownerId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"savings_goals\"\nADD CONSTRAINT \"savings_goals_ownerId_fkey\"\nFOREIGN KEY (\"ownerId\")\nREFERENCES \"public\".\"users\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"savings_goals_ownerId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "savings_goals_ownerId_fkey",
+          "public",
+          "\"public\".\"savings_goals\"",
+          "f",
+          "[\"ownerId\"]",
+          "\"public\".\"users\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.savings_transactions.savings_transactions_reversedTransactionId_fkey",
+    "label": "Add foreign key \"savings_transactions_reversedTransactionId_fkey\" on \"savings_transactions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "savings_transactions_reversedTransactionId_fkey",
+        "table": "savings_transactions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"savings_transactions_reversedTransactionId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "savings_transactions_reversedTransactionId_fkey",
+          "public",
+          "\"public\".\"savings_transactions\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"savings_transactions_reversedTransactionId_fkey\" on \"savings_transactions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"savings_transactions_reversedTransactionId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"savings_transactions\"\nADD CONSTRAINT \"savings_transactions_reversedTransactionId_fkey\"\nFOREIGN KEY (\"reversedTransactionId\")\nREFERENCES \"public\".\"savings_transactions\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"savings_transactions_reversedTransactionId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "savings_transactions_reversedTransactionId_fkey",
+          "public",
+          "\"public\".\"savings_transactions\"",
+          "f",
+          "[\"reversedTransactionId\"]",
+          "\"public\".\"savings_transactions\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.savings_transactions.savings_transactions_ownerId_fkey",
+    "label": "Add foreign key \"savings_transactions_ownerId_fkey\" on \"savings_transactions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "savings_transactions_ownerId_fkey",
+        "table": "savings_transactions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"savings_transactions_ownerId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "savings_transactions_ownerId_fkey",
+          "public",
+          "\"public\".\"savings_transactions\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"savings_transactions_ownerId_fkey\" on \"savings_transactions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"savings_transactions_ownerId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"savings_transactions\"\nADD CONSTRAINT \"savings_transactions_ownerId_fkey\"\nFOREIGN KEY (\"ownerId\")\nREFERENCES \"public\".\"users\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"savings_transactions_ownerId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "savings_transactions_ownerId_fkey",
+          "public",
+          "\"public\".\"savings_transactions\"",
+          "f",
+          "[\"ownerId\"]",
+          "\"public\".\"users\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rowLevelSecurity.public.goal_allocations",
+    "label": "Enable row-level security on \"goal_allocations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rowLevelSecurity",
+        "name": "goal_allocations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "check RLS is not already enabled on \"goal_allocations\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND NOT (\"c\".\"relrowsecurity\"))) AS \"result\"",
+        "params": [
+          "public",
+          "goal_allocations"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "enable row-level security on \"goal_allocations\"",
+        "sql": "ALTER TABLE \"public\".\"goal_allocations\" ENABLE ROW LEVEL SECURITY"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify row-level security is enabled on \"goal_allocations\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"c\".\"relrowsecurity\")) AS \"result\"",
+        "params": [
+          "public",
+          "goal_allocations"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rowLevelSecurity.public.savings_goals",
+    "label": "Enable row-level security on \"savings_goals\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rowLevelSecurity",
+        "name": "savings_goals"
+      }
+    },
+    "precheck": [
+      {
+        "description": "check RLS is not already enabled on \"savings_goals\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND NOT (\"c\".\"relrowsecurity\"))) AS \"result\"",
+        "params": [
+          "public",
+          "savings_goals"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "enable row-level security on \"savings_goals\"",
+        "sql": "ALTER TABLE \"public\".\"savings_goals\" ENABLE ROW LEVEL SECURITY"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify row-level security is enabled on \"savings_goals\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"c\".\"relrowsecurity\")) AS \"result\"",
+        "params": [
+          "public",
+          "savings_goals"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rowLevelSecurity.public.savings_transactions",
+    "label": "Enable row-level security on \"savings_transactions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rowLevelSecurity",
+        "name": "savings_transactions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "check RLS is not already enabled on \"savings_transactions\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND NOT (\"c\".\"relrowsecurity\"))) AS \"result\"",
+        "params": [
+          "public",
+          "savings_transactions"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "enable row-level security on \"savings_transactions\"",
+        "sql": "ALTER TABLE \"public\".\"savings_transactions\" ENABLE ROW LEVEL SECURITY"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify row-level security is enabled on \"savings_transactions\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"c\".\"relrowsecurity\")) AS \"result\"",
+        "params": [
+          "public",
+          "savings_transactions"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rowLevelSecurity.public.users",
+    "label": "Enable row-level security on \"users\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rowLevelSecurity",
+        "name": "users"
+      }
+    },
+    "precheck": [
+      {
+        "description": "check RLS is not already enabled on \"users\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND NOT (\"c\".\"relrowsecurity\"))) AS \"result\"",
+        "params": [
+          "public",
+          "users"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "enable row-level security on \"users\"",
+        "sql": "ALTER TABLE \"public\".\"users\" ENABLE ROW LEVEL SECURITY"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify row-level security is enabled on \"users\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"c\".\"relrowsecurity\")) AS \"result\"",
+        "params": [
+          "public",
+          "users"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.goal_allocations.allocation_owner_read_eeb2e9c7",
+    "label": "Create RLS policy \"allocation_owner_read_eeb2e9c7\" on \"goal_allocations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "allocation_owner_read_eeb2e9c7",
+        "table": "goal_allocations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"allocation_owner_read_eeb2e9c7\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "goal_allocations",
+          "allocation_owner_read_eeb2e9c7"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"allocation_owner_read_eeb2e9c7\" on \"goal_allocations\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"allocation_owner_read_eeb2e9c7\"",
+        "sql": "CREATE POLICY \"allocation_owner_read_eeb2e9c7\" ON \"public\".\"goal_allocations\" AS PERMISSIVE FOR SELECT TO app_user USING (EXISTS (\n    SELECT 1\n    FROM \"savings_transactions\" transaction\n    WHERE transaction.\"id\" = \"transactionId\"\n      AND transaction.\"ownerId\" = current_setting('app.user_id', true)::uuid\n  ))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"allocation_owner_read_eeb2e9c7\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "goal_allocations",
+          "allocation_owner_read_eeb2e9c7",
+          "SELECT",
+          "PERMISSIVE",
+          "[\"app_user\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.goal_allocations.allocation_owner_write_292a7f38",
+    "label": "Create RLS policy \"allocation_owner_write_292a7f38\" on \"goal_allocations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "allocation_owner_write_292a7f38",
+        "table": "goal_allocations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"allocation_owner_write_292a7f38\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "goal_allocations",
+          "allocation_owner_write_292a7f38"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"allocation_owner_write_292a7f38\" on \"goal_allocations\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"allocation_owner_write_292a7f38\"",
+        "sql": "CREATE POLICY \"allocation_owner_write_292a7f38\" ON \"public\".\"goal_allocations\" AS PERMISSIVE FOR INSERT TO app_user WITH CHECK (EXISTS (\n    SELECT 1\n    FROM \"savings_transactions\" transaction\n    WHERE transaction.\"id\" = \"transactionId\"\n      AND transaction.\"ownerId\" = current_setting('app.user_id', true)::uuid\n  ) AND (\n    \"goalId\" IS NULL\n    OR EXISTS (\n      SELECT 1\n      FROM \"savings_goals\" goal\n      WHERE goal.\"id\" = \"goalId\"\n        AND goal.\"ownerId\" = current_setting('app.user_id', true)::uuid\n    )\n  ))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"allocation_owner_write_292a7f38\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "goal_allocations",
+          "allocation_owner_write_292a7f38",
+          "INSERT",
+          "PERMISSIVE",
+          "[\"app_user\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.savings_goals.goal_owner_delete_24d80747",
+    "label": "Create RLS policy \"goal_owner_delete_24d80747\" on \"savings_goals\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "goal_owner_delete_24d80747",
+        "table": "savings_goals"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"goal_owner_delete_24d80747\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "savings_goals",
+          "goal_owner_delete_24d80747"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"goal_owner_delete_24d80747\" on \"savings_goals\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"goal_owner_delete_24d80747\"",
+        "sql": "CREATE POLICY \"goal_owner_delete_24d80747\" ON \"public\".\"savings_goals\" AS PERMISSIVE FOR DELETE TO app_user USING (\"ownerId\" = current_setting('app.user_id', true)::uuid)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"goal_owner_delete_24d80747\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "savings_goals",
+          "goal_owner_delete_24d80747",
+          "DELETE",
+          "PERMISSIVE",
+          "[\"app_user\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.savings_goals.goal_owner_read_3c9cd01d",
+    "label": "Create RLS policy \"goal_owner_read_3c9cd01d\" on \"savings_goals\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "goal_owner_read_3c9cd01d",
+        "table": "savings_goals"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"goal_owner_read_3c9cd01d\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "savings_goals",
+          "goal_owner_read_3c9cd01d"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"goal_owner_read_3c9cd01d\" on \"savings_goals\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"goal_owner_read_3c9cd01d\"",
+        "sql": "CREATE POLICY \"goal_owner_read_3c9cd01d\" ON \"public\".\"savings_goals\" AS PERMISSIVE FOR SELECT TO app_user USING (\"ownerId\" = current_setting('app.user_id', true)::uuid)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"goal_owner_read_3c9cd01d\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "savings_goals",
+          "goal_owner_read_3c9cd01d",
+          "SELECT",
+          "PERMISSIVE",
+          "[\"app_user\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.savings_goals.goal_owner_update_a10f2b68",
+    "label": "Create RLS policy \"goal_owner_update_a10f2b68\" on \"savings_goals\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "goal_owner_update_a10f2b68",
+        "table": "savings_goals"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"goal_owner_update_a10f2b68\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "savings_goals",
+          "goal_owner_update_a10f2b68"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"goal_owner_update_a10f2b68\" on \"savings_goals\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"goal_owner_update_a10f2b68\"",
+        "sql": "CREATE POLICY \"goal_owner_update_a10f2b68\" ON \"public\".\"savings_goals\" AS PERMISSIVE FOR UPDATE TO app_user USING (\"ownerId\" = current_setting('app.user_id', true)::uuid) WITH CHECK (\"ownerId\" = current_setting('app.user_id', true)::uuid)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"goal_owner_update_a10f2b68\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "savings_goals",
+          "goal_owner_update_a10f2b68",
+          "UPDATE",
+          "PERMISSIVE",
+          "[\"app_user\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.savings_goals.goal_owner_write_d0d8b7a2",
+    "label": "Create RLS policy \"goal_owner_write_d0d8b7a2\" on \"savings_goals\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "goal_owner_write_d0d8b7a2",
+        "table": "savings_goals"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"goal_owner_write_d0d8b7a2\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "savings_goals",
+          "goal_owner_write_d0d8b7a2"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"goal_owner_write_d0d8b7a2\" on \"savings_goals\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"goal_owner_write_d0d8b7a2\"",
+        "sql": "CREATE POLICY \"goal_owner_write_d0d8b7a2\" ON \"public\".\"savings_goals\" AS PERMISSIVE FOR INSERT TO app_user WITH CHECK (\"ownerId\" = current_setting('app.user_id', true)::uuid)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"goal_owner_write_d0d8b7a2\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "savings_goals",
+          "goal_owner_write_d0d8b7a2",
+          "INSERT",
+          "PERMISSIVE",
+          "[\"app_user\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.savings_transactions.transaction_owner_read_3c9cd01d",
+    "label": "Create RLS policy \"transaction_owner_read_3c9cd01d\" on \"savings_transactions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "transaction_owner_read_3c9cd01d",
+        "table": "savings_transactions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"transaction_owner_read_3c9cd01d\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "savings_transactions",
+          "transaction_owner_read_3c9cd01d"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"transaction_owner_read_3c9cd01d\" on \"savings_transactions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"transaction_owner_read_3c9cd01d\"",
+        "sql": "CREATE POLICY \"transaction_owner_read_3c9cd01d\" ON \"public\".\"savings_transactions\" AS PERMISSIVE FOR SELECT TO app_user USING (\"ownerId\" = current_setting('app.user_id', true)::uuid)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"transaction_owner_read_3c9cd01d\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "savings_transactions",
+          "transaction_owner_read_3c9cd01d",
+          "SELECT",
+          "PERMISSIVE",
+          "[\"app_user\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.savings_transactions.transaction_owner_write_d0d8b7a2",
+    "label": "Create RLS policy \"transaction_owner_write_d0d8b7a2\" on \"savings_transactions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "transaction_owner_write_d0d8b7a2",
+        "table": "savings_transactions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"transaction_owner_write_d0d8b7a2\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "savings_transactions",
+          "transaction_owner_write_d0d8b7a2"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"transaction_owner_write_d0d8b7a2\" on \"savings_transactions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"transaction_owner_write_d0d8b7a2\"",
+        "sql": "CREATE POLICY \"transaction_owner_write_d0d8b7a2\" ON \"public\".\"savings_transactions\" AS PERMISSIVE FOR INSERT TO app_user WITH CHECK (\"ownerId\" = current_setting('app.user_id', true)::uuid)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"transaction_owner_write_d0d8b7a2\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "savings_transactions",
+          "transaction_owner_write_d0d8b7a2",
+          "INSERT",
+          "PERMISSIVE",
+          "[\"app_user\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.users.user_self_read_8e01b281",
+    "label": "Create RLS policy \"user_self_read_8e01b281\" on \"users\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "user_self_read_8e01b281",
+        "table": "users"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"user_self_read_8e01b281\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "users",
+          "user_self_read_8e01b281"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"user_self_read_8e01b281\" on \"users\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"user_self_read_8e01b281\"",
+        "sql": "CREATE POLICY \"user_self_read_8e01b281\" ON \"public\".\"users\" AS PERMISSIVE FOR SELECT TO app_user USING (\"id\" = current_setting('app.user_id', true)::uuid)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"user_self_read_8e01b281\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "users",
+          "user_self_read_8e01b281",
+          "SELECT",
+          "PERMISSIVE",
+          "[\"app_user\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.users.user_self_update_ac9d166f",
+    "label": "Create RLS policy \"user_self_update_ac9d166f\" on \"users\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "user_self_update_ac9d166f",
+        "table": "users"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"user_self_update_ac9d166f\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "users",
+          "user_self_update_ac9d166f"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"user_self_update_ac9d166f\" on \"users\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"user_self_update_ac9d166f\"",
+        "sql": "CREATE POLICY \"user_self_update_ac9d166f\" ON \"public\".\"users\" AS PERMISSIVE FOR UPDATE TO app_user USING (\"id\" = current_setting('app.user_id', true)::uuid) WITH CHECK (\"id\" = current_setting('app.user_id', true)::uuid)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"user_self_update_ac9d166f\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "users",
+          "user_self_update_ac9d166f",
+          "UPDATE",
+          "PERMISSIVE",
+          "[\"app_user\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.users.user_self_write_efc4c098",
+    "label": "Create RLS policy \"user_self_write_efc4c098\" on \"users\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "user_self_write_efc4c098",
+        "table": "users"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"user_self_write_efc4c098\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "users",
+          "user_self_write_efc4c098"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"user_self_write_efc4c098\" on \"users\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"user_self_write_efc4c098\"",
+        "sql": "CREATE POLICY \"user_self_write_efc4c098\" ON \"public\".\"users\" AS PERMISSIVE FOR INSERT TO app_user WITH CHECK (\"id\" = current_setting('app.user_id', true)::uuid)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"user_self_write_efc4c098\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "users",
+          "user_self_write_efc4c098",
+          "INSERT",
+          "PERMISSIVE",
+          "[\"app_user\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "financial_integrity.role_and_grants",
+    "label": "Configure application role and financial table grants",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create app_user role when missing",
+        "sql": "DO $financial_role$\nBEGIN\n  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_user') THEN\n    CREATE ROLE app_user NOLOGIN;\n  END IF;\nEND\n$financial_role$"
+      },
+      {
+        "description": "enable and force RLS on financial tables",
+        "sql": "ALTER TABLE \"public\".\"users\" ENABLE ROW LEVEL SECURITY;\nALTER TABLE \"public\".\"users\" FORCE ROW LEVEL SECURITY;\nALTER TABLE \"public\".\"savings_goals\" ENABLE ROW LEVEL SECURITY;\nALTER TABLE \"public\".\"savings_goals\" FORCE ROW LEVEL SECURITY;\nALTER TABLE \"public\".\"savings_transactions\" ENABLE ROW LEVEL SECURITY;\nALTER TABLE \"public\".\"savings_transactions\" FORCE ROW LEVEL SECURITY;\nALTER TABLE \"public\".\"goal_allocations\" ENABLE ROW LEVEL SECURITY;\nALTER TABLE \"public\".\"goal_allocations\" FORCE ROW LEVEL SECURITY;"
+      },
+      {
+        "description": "grant scoped application privileges",
+        "sql": "GRANT USAGE ON SCHEMA \"public\" TO app_user;\nREVOKE ALL ON TABLE \"public\".\"users\", \"public\".\"savings_goals\", \"public\".\"savings_transactions\", \"public\".\"goal_allocations\" FROM app_user;\nGRANT SELECT, INSERT, UPDATE ON TABLE \"public\".\"users\" TO app_user;\nGRANT SELECT, INSERT, UPDATE, DELETE ON TABLE \"public\".\"savings_goals\" TO app_user;\nGRANT SELECT, INSERT ON TABLE \"public\".\"savings_transactions\" TO app_user;\nGRANT SELECT, INSERT ON TABLE \"public\".\"goal_allocations\" TO app_user;"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "application role exists",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_user')"
+      }
+    ]
+  },
+  {
+    "id": "financial_integrity.reversal_uniqueness",
+    "label": "Enforce one reversal per original transaction",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create partial unique reversal index",
+        "sql": "CREATE UNIQUE INDEX \"savings_transactions_one_reversal_per_original\"\nON \"public\".\"savings_transactions\" (\"reversedTransactionId\")\nWHERE \"reversedTransactionId\" IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "unique reversal index exists",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'savings_transactions' AND indexname = 'savings_transactions_one_reversal_per_original')"
+      }
+    ]
+  },
+  {
+    "id": "financial_integrity.immutability",
+    "label": "Make transactions and allocations immutable",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create immutable history trigger function",
+        "sql": "CREATE OR REPLACE FUNCTION \"public\".\"prevent_financial_history_mutation\"()\nRETURNS trigger\nLANGUAGE plpgsql\nAS $immutable$\nBEGIN\n  RAISE EXCEPTION 'Financial history is immutable; insert a compensating transaction instead'\n    USING ERRCODE = '55000';\nEND\n$immutable$"
+      },
+      {
+        "description": "block transaction updates and deletes",
+        "sql": "CREATE TRIGGER \"savings_transactions_immutable_update\" BEFORE UPDATE ON \"public\".\"savings_transactions\" FOR EACH ROW EXECUTE FUNCTION \"public\".\"prevent_financial_history_mutation\"();\nCREATE TRIGGER \"savings_transactions_immutable_delete\" BEFORE DELETE ON \"public\".\"savings_transactions\" FOR EACH ROW EXECUTE FUNCTION \"public\".\"prevent_financial_history_mutation\"();"
+      },
+      {
+        "description": "block allocation updates and deletes",
+        "sql": "CREATE TRIGGER \"goal_allocations_immutable_update\" BEFORE UPDATE ON \"public\".\"goal_allocations\" FOR EACH ROW EXECUTE FUNCTION \"public\".\"prevent_financial_history_mutation\"();\nCREATE TRIGGER \"goal_allocations_immutable_delete\" BEFORE DELETE ON \"public\".\"goal_allocations\" FOR EACH ROW EXECUTE FUNCTION \"public\".\"prevent_financial_history_mutation\"();"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "four immutability triggers exist",
+        "sql": "SELECT (SELECT count(*) FROM pg_trigger WHERE not tgisinternal AND tgname IN ('savings_transactions_immutable_update','savings_transactions_immutable_delete','goal_allocations_immutable_update','goal_allocations_immutable_delete')) = 4"
+      }
+    ]
+  },
+  {
+    "id": "financial_integrity.transaction_validation",
+    "label": "Validate inserts, reversal relationships, and locking",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create transaction insert validator and lock owner",
+        "sql": "CREATE OR REPLACE FUNCTION \"public\".\"validate_savings_transaction_insert\"()\nRETURNS trigger\nLANGUAGE plpgsql\nSECURITY DEFINER\nSET search_path = public, pg_temp\nAS $validation$\nDECLARE original_record \"public\".\"savings_transactions\"%ROWTYPE;\nBEGIN\n  IF NEW.\"type\" = 'adjustment' THEN\n    RAISE EXCEPTION 'Adjustment transactions are not enabled; use deposit, withdrawal, or reversal';\n  END IF;\n\n  PERFORM 1 FROM \"public\".\"users\" WHERE \"id\" = NEW.\"ownerId\" FOR UPDATE;\n\n  IF NEW.\"type\" = 'reversal' THEN\n    IF NEW.\"reversedTransactionId\" IS NULL THEN\n      RAISE EXCEPTION 'A reversal must reference the original transaction';\n    END IF;\n    IF NEW.\"reversedTransactionId\" = NEW.\"id\" THEN\n      RAISE EXCEPTION 'A transaction cannot reverse itself';\n    END IF;\n    SELECT * INTO original_record FROM \"public\".\"savings_transactions\" WHERE \"id\" = NEW.\"reversedTransactionId\";\n    IF NOT FOUND THEN RAISE EXCEPTION 'Reversed transaction does not exist'; END IF;\n    IF original_record.\"ownerId\" <> NEW.\"ownerId\" THEN RAISE EXCEPTION 'A reversal must belong to the original transaction owner'; END IF;\n    IF original_record.\"type\" NOT IN ('deposit', 'withdrawal') THEN RAISE EXCEPTION 'Only deposits and withdrawals may be reversed'; END IF;\n    IF original_record.\"amountMinorUnits\" <> NEW.\"amountMinorUnits\" THEN RAISE EXCEPTION 'A reversal must fully reverse the original transaction amount'; END IF;\n  ELSE\n    IF NEW.\"reversedTransactionId\" IS NOT NULL THEN RAISE EXCEPTION 'Only reversal transactions may reference a reversed transaction'; END IF;\n  END IF;\n  RETURN NEW;\nEND\n$validation$;\n\nCREATE TRIGGER \"savings_transactions_validate_insert\"\nBEFORE INSERT ON \"public\".\"savings_transactions\"\nFOR EACH ROW EXECUTE FUNCTION \"public\".\"validate_savings_transaction_insert\"();"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "transaction insert validator trigger exists",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pg_trigger WHERE not tgisinternal AND tgname = 'savings_transactions_validate_insert')"
+      }
+    ]
+  },
+  {
+    "id": "financial_integrity.allocation_validation",
+    "label": "Validate allocation ownership and positive amounts",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create allocation insert validator",
+        "sql": "CREATE OR REPLACE FUNCTION \"public\".\"validate_goal_allocation_insert\"()\nRETURNS trigger\nLANGUAGE plpgsql\nSECURITY DEFINER\nSET search_path = public, pg_temp\nAS $allocation$\nDECLARE transaction_owner uuid; goal_owner uuid;\nBEGIN\n  IF NEW.\"allocatedMinorUnits\" <= 0 THEN RAISE EXCEPTION 'Allocation amounts must be positive'; END IF;\n  SELECT \"ownerId\" INTO transaction_owner FROM \"public\".\"savings_transactions\" WHERE \"id\" = NEW.\"transactionId\";\n  IF NOT FOUND THEN RAISE EXCEPTION 'Allocation references a missing transaction'; END IF;\n  IF NEW.\"goalId\" IS NOT NULL THEN\n    SELECT \"ownerId\" INTO goal_owner FROM \"public\".\"savings_goals\" WHERE \"id\" = NEW.\"goalId\";\n    IF NOT FOUND THEN RAISE EXCEPTION 'Allocation references a missing goal'; END IF;\n    IF goal_owner <> transaction_owner THEN RAISE EXCEPTION 'Allocation goal and transaction owners must agree'; END IF;\n  END IF;\n  PERFORM 1 FROM \"public\".\"users\" WHERE \"id\" = transaction_owner FOR UPDATE;\n  RETURN NEW;\nEND\n$allocation$;\n\nCREATE TRIGGER \"goal_allocations_validate_insert\"\nBEFORE INSERT ON \"public\".\"goal_allocations\"\nFOR EACH ROW EXECUTE FUNCTION \"public\".\"validate_goal_allocation_insert\"();"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "allocation insert validator trigger exists",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pg_trigger WHERE not tgisinternal AND tgname = 'goal_allocations_validate_insert')"
+      }
+    ]
+  },
+  {
+    "id": "financial_integrity.reconciliation",
+    "label": "Reconcile allocations and atomically enforce savings balances",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create deferred reconciliation trigger",
+        "sql": "CREATE OR REPLACE FUNCTION \"public\".\"reconcile_savings_transaction\"()\nRETURNS trigger\nLANGUAGE plpgsql\nSECURITY DEFINER\nSET search_path = public, pg_temp\nAS $reconcile$\nDECLARE\n  tx \"public\".\"savings_transactions\"%ROWTYPE;\n  original \"public\".\"savings_transactions\"%ROWTYPE;\n  allocated_total bigint;\n  overall_balance bigint;\n  goal_balance bigint;\n  unallocated_balance bigint;\n  allocation_row record;\nBEGIN\n  IF TG_TABLE_NAME = 'savings_transactions' THEN\n    SELECT * INTO tx FROM \"public\".\"savings_transactions\" WHERE \"id\" = NEW.\"id\";\n  ELSE\n    SELECT t.* INTO tx FROM \"public\".\"savings_transactions\" t\n    WHERE t.\"id\" = COALESCE(NEW.\"transactionId\", OLD.\"transactionId\");\n  END IF;\n  IF NOT FOUND THEN RETURN NULL; END IF;\n\n  PERFORM 1 FROM \"public\".\"users\" WHERE \"id\" = tx.\"ownerId\" FOR UPDATE;\n  IF tx.\"type\" = 'adjustment' THEN RAISE EXCEPTION 'Adjustment transactions are not enabled'; END IF;\n\n  SELECT COALESCE(sum(\"allocatedMinorUnits\"), 0) INTO allocated_total\n  FROM \"public\".\"goal_allocations\" WHERE \"transactionId\" = tx.\"id\";\n  IF allocated_total <> tx.\"amountMinorUnits\" THEN\n    RAISE EXCEPTION 'Allocation total % does not equal transaction amount %', allocated_total, tx.\"amountMinorUnits\";\n  END IF;\n\n  IF EXISTS (\n    SELECT 1 FROM \"public\".\"goal_allocations\" ga\n    LEFT JOIN \"public\".\"savings_goals\" sg ON sg.\"id\" = ga.\"goalId\"\n    WHERE ga.\"transactionId\" = tx.\"id\"\n      AND (ga.\"goalId\" IS NOT NULL AND sg.\"ownerId\" <> tx.\"ownerId\")\n  ) THEN RAISE EXCEPTION 'Transaction, goal, and allocation owners must agree'; END IF;\n\n  IF tx.\"type\" = 'reversal' THEN\n    SELECT * INTO original FROM \"public\".\"savings_transactions\" WHERE \"id\" = tx.\"reversedTransactionId\";\n    IF original.\"ownerId\" <> tx.\"ownerId\" OR original.\"type\" NOT IN ('deposit','withdrawal') OR original.\"amountMinorUnits\" <> tx.\"amountMinorUnits\" THEN\n      RAISE EXCEPTION 'Invalid reversal transaction';\n    END IF;\n    IF EXISTS (\n      (SELECT \"goalId\", sum(\"allocatedMinorUnits\") FROM \"public\".\"goal_allocations\" WHERE \"transactionId\" = original.\"id\" GROUP BY \"goalId\")\n      EXCEPT\n      (SELECT \"goalId\", sum(\"allocatedMinorUnits\") FROM \"public\".\"goal_allocations\" WHERE \"transactionId\" = tx.\"id\" GROUP BY \"goalId\")\n    ) OR EXISTS (\n      (SELECT \"goalId\", sum(\"allocatedMinorUnits\") FROM \"public\".\"goal_allocations\" WHERE \"transactionId\" = tx.\"id\" GROUP BY \"goalId\")\n      EXCEPT\n      (SELECT \"goalId\", sum(\"allocatedMinorUnits\") FROM \"public\".\"goal_allocations\" WHERE \"transactionId\" = original.\"id\" GROUP BY \"goalId\")\n    ) THEN RAISE EXCEPTION 'A reversal must mirror the original transaction allocations'; END IF;\n  END IF;\n\n  SELECT COALESCE(sum(CASE st.\"type\"\n    WHEN 'deposit' THEN st.\"amountMinorUnits\"\n    WHEN 'withdrawal' THEN -st.\"amountMinorUnits\"\n    WHEN 'reversal' THEN CASE reversed.\"type\" WHEN 'deposit' THEN -st.\"amountMinorUnits\" WHEN 'withdrawal' THEN st.\"amountMinorUnits\" ELSE 0 END\n    ELSE 0 END), 0)\n  INTO overall_balance\n  FROM \"public\".\"savings_transactions\" st\n  LEFT JOIN \"public\".\"savings_transactions\" reversed ON reversed.\"id\" = st.\"reversedTransactionId\"\n  WHERE st.\"ownerId\" = tx.\"ownerId\";\n  IF overall_balance < 0 THEN RAISE EXCEPTION 'Withdrawal would exceed overall available savings'; END IF;\n\n  IF tx.\"type\" = 'withdrawal' THEN\n    FOR allocation_row IN\n      SELECT \"goalId\", sum(\"allocatedMinorUnits\") AS amount\n      FROM \"public\".\"goal_allocations\" WHERE \"transactionId\" = tx.\"id\" GROUP BY \"goalId\"\n    LOOP\n      IF allocation_row.\"goalId\" IS NULL THEN\n        SELECT COALESCE(sum(CASE st.\"type\"\n          WHEN 'deposit' THEN ga.\"allocatedMinorUnits\"\n          WHEN 'withdrawal' THEN -ga.\"allocatedMinorUnits\"\n          WHEN 'reversal' THEN CASE reversed.\"type\" WHEN 'deposit' THEN -ga.\"allocatedMinorUnits\" WHEN 'withdrawal' THEN ga.\"allocatedMinorUnits\" ELSE 0 END\n          ELSE 0 END), 0)\n        INTO unallocated_balance\n        FROM \"public\".\"savings_transactions\" st\n        JOIN \"public\".\"goal_allocations\" ga ON ga.\"transactionId\" = st.\"id\"\n        LEFT JOIN \"public\".\"savings_transactions\" reversed ON reversed.\"id\" = st.\"reversedTransactionId\"\n        WHERE st.\"ownerId\" = tx.\"ownerId\" AND ga.\"goalId\" IS NULL;\n        IF unallocated_balance < 0 THEN RAISE EXCEPTION 'Withdrawal would exceed available unallocated savings'; END IF;\n      ELSE\n        SELECT COALESCE(sum(CASE st.\"type\"\n          WHEN 'deposit' THEN ga.\"allocatedMinorUnits\"\n          WHEN 'withdrawal' THEN -ga.\"allocatedMinorUnits\"\n          WHEN 'reversal' THEN CASE reversed.\"type\" WHEN 'deposit' THEN -ga.\"allocatedMinorUnits\" WHEN 'withdrawal' THEN ga.\"allocatedMinorUnits\" ELSE 0 END\n          ELSE 0 END), 0)\n        INTO goal_balance\n        FROM \"public\".\"savings_transactions\" st\n        JOIN \"public\".\"goal_allocations\" ga ON ga.\"transactionId\" = st.\"id\"\n        LEFT JOIN \"public\".\"savings_transactions\" reversed ON reversed.\"id\" = st.\"reversedTransactionId\"\n        WHERE st.\"ownerId\" = tx.\"ownerId\" AND ga.\"goalId\" = allocation_row.\"goalId\";\n        IF goal_balance < 0 THEN RAISE EXCEPTION 'Withdrawal would exceed available savings for the goal'; END IF;\n      END IF;\n    END LOOP;\n  END IF;\n  RETURN NULL;\nEND\n$reconcile$;\n\nCREATE CONSTRAINT TRIGGER \"savings_transactions_reconcile_insert\"\nAFTER INSERT OR UPDATE ON \"public\".\"savings_transactions\"\nDEFERRABLE INITIALLY DEFERRED\nFOR EACH ROW EXECUTE FUNCTION \"public\".\"reconcile_savings_transaction\"();\n\nCREATE CONSTRAINT TRIGGER \"goal_allocations_reconcile_change\"\nAFTER INSERT OR UPDATE OR DELETE ON \"public\".\"goal_allocations\"\nDEFERRABLE INITIALLY DEFERRED\nFOR EACH ROW EXECUTE FUNCTION \"public\".\"reconcile_savings_transaction\"();"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "deferred reconciliation triggers exist",
+        "sql": "SELECT (SELECT count(*) FROM pg_trigger WHERE not tgisinternal AND tgname IN ('savings_transactions_reconcile_insert','goal_allocations_reconcile_change')) = 2"
+      }
+    ]
+  }
+]

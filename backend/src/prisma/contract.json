@@ -582,7 +582,7 @@
             },
             "allocation_owner_write": {
               "kind": "policy",
-              "name": "allocation_owner_write_6590e387",
+              "name": "allocation_owner_write_292a7f38",
               "namespaceId": "public",
               "operation": "insert",
               "permissive": true,
@@ -591,7 +591,7 @@
                 "app_user"
               ],
               "tableName": "goal_allocations",
-              "withCheck": "EXISTS (\n    SELECT 1\n    FROM \"savings_transactions\" transaction\n    WHERE transaction.\"id\" = \"transactionId\"\n      AND transaction.\"ownerId\" = current_setting('app.user_id', true)::uuid\n  )"
+              "withCheck": "EXISTS (\n    SELECT 1\n    FROM \"savings_transactions\" transaction\n    WHERE transaction.\"id\" = \"transactionId\"\n      AND transaction.\"ownerId\" = current_setting('app.user_id', true)::uuid\n  ) AND (\n    \"goalId\" IS NULL\n    OR EXISTS (\n      SELECT 1\n      FROM \"savings_goals\" goal\n      WHERE goal.\"id\" = \"goalId\"\n        AND goal.\"ownerId\" = current_setting('app.user_id', true)::uuid\n    )\n  )"
             },
             "goal_owner_delete": {
               "kind": "policy",
@@ -1194,7 +1194,7 @@
         "kind": "postgres-unbound-schema"
       }
     },
-    "storageHash": "11c4978054ec2e704b0dfc7a6ec744f478ab3fb9af5ab061f7f23e15ceb7e105"
+    "storageHash": "3d24447c28076a04edee30c379351accd64c7191239d11d062fce58bd8f78eb8"
   },
   "execution": {
     "executionHash": "2614f86adf5906a9a2e9949b95cad6a4b93444c3aa0cb6a3882d0dee4ef77afb",

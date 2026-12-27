@@ -59,6 +59,34 @@ npm run prisma:verify
 
 `prisma:verify` requires a live database and is not run as part of the default quality checks. No database migration or schema update is applied by the default setup commands.
 
+## Financial integrity
+
+The contract provides positive amount checks, enum checks, foreign keys, owner indexes, and row-level security. PostgreSQL-specific migration SQL adds the remaining cross-row protections:
+
+- Deferred reconciliation of transaction allocation totals and owner/goal ownership.
+- Atomic owner-row locking for overall, goal, and unallocated withdrawal balance checks.
+- A partial unique index preventing duplicate full reversals of an original transaction.
+- Immutable transaction and allocation update/delete triggers.
+- Scoped `app_user` role grants and forced row-level security.
+
+Full reversals must reference an original deposit or withdrawal and mirror its goal/unallocated allocation totals. Adjustment transactions are deliberately rejected until a separate signed-adjustment policy is approved.
+
+Run unit and opt-in PostgreSQL tests:
+
+```powershell
+npm test
+```
+
+PostgreSQL integration tests are skipped unless both variables are explicitly set:
+
+```powershell
+$env:TEST_DATABASE_URL="postgresql://..."
+$env:ALLOW_FINANCIAL_INTEGRITY_TESTS="1"
+npm run test:integration
+```
+
+The integration suite uses transactions and should be run only against an isolated test database. It must not be run against development or production data.
+
 ## Project structure
 
 - `frontend/` contains the React application, Vite configuration, and browser assets.

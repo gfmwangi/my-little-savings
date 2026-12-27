@@ -151,6 +151,14 @@ policy_insert allocation_owner_write {
     FROM "savings_transactions" transaction
     WHERE transaction."id" = "transactionId"
       AND transaction."ownerId" = current_setting('app.user_id', true)::uuid
+  ) AND (
+    "goalId" IS NULL
+    OR EXISTS (
+      SELECT 1
+      FROM "savings_goals" goal
+      WHERE goal."id" = "goalId"
+        AND goal."ownerId" = current_setting('app.user_id', true)::uuid
+    )
   )`
 }
 
@@ -173,4 +181,3 @@ policy_delete goal_owner_delete {
   roles = [app_user]
   using = sql`"ownerId" = current_setting('app.user_id', true)::uuid`
 }
-

@@ -45,10 +45,26 @@ npm run build
 
 The API health check is `GET http://localhost:3001/api/health`; it returns a JSON status response.
 
+## Prisma ORM 8 database foundation
+
+Set `DATABASE_URL` in the repository-root `.env` to a PostgreSQL connection string. The example remains available in `.env.example`.
+
+Generate and validate the offline PostgreSQL contract:
+
+```powershell
+npm run prisma:emit
+npm run prisma:format
+npm run prisma:verify
+```
+
+`prisma:verify` requires a live database and is not run as part of the default quality checks. No database migration or schema update is applied by the default setup commands.
+
 ## Project structure
 
 - `frontend/` contains the React application, Vite configuration, and browser assets.
 - `backend/` contains the Express application, environment configuration, health route, middleware, and TypeScript configuration.
-- `prisma/` is reserved for a later phase. No database schema or migrations are included in Phase 1.
+- `backend/src/prisma/contract.prisma` contains the Phase 2 PostgreSQL data contract.
+- `backend/src/prisma/contract.json` and `contract.d.ts` are generated offline by `prisma contract emit`.
+- `backend/prisma.config.ts` configures the PostgreSQL contract and migration location.
 
-Authentication, database access, and savings functionality are intentionally outside this foundation phase.
+Authentication, user registration, login, sessions, and savings endpoints are intentionally outside this data-foundation phase.

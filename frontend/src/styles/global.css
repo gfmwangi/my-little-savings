@@ -1,0 +1,218 @@
+:root {
+  font-family: "Segoe UI", sans-serif;
+  color: #45373a;
+  background: #fffaf7;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+
+  --color-ink: #45373a;
+  --color-muted: #816f73;
+  --color-pink: #e9a2b2;
+  --color-pink-deep: #a15468;
+  --color-pink-pale: #f8e7e8;
+  --color-cream: #fffaf7;
+  --color-white: #ffffff;
+  --color-line: #efe3df;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+}
+
+button,
+a {
+  font: inherit;
+}
+
+a {
+  color: inherit;
+}
+
+.site-shell {
+  display: flex;
+  min-height: 100vh;
+  flex-direction: column;
+  padding: 0 7.5%;
+}
+
+.site-header {
+  display: flex;
+  min-height: 88px;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--color-ink);
+  font-size: 1rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.brand-mark {
+  display: block;
+  width: 44px;
+  height: 34px;
+  flex: none;
+}
+
+.header-note,
+.site-footer {
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+
+.welcome {
+  display: grid;
+  width: min(100%, 1100px);
+  flex: 1;
+  grid-template-columns: 1.1fr 0.9fr;
+  align-items: center;
+  gap: 8%;
+  margin: 0 auto;
+  padding: 72px 0;
+}
+
+.welcome-copy {
+  max-width: 530px;
+}
+
+.eyebrow {
+  margin: 0 0 20px;
+  color: var(--color-pink-deep);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+h1 {
+  max-width: 520px;
+  margin: 0;
+  color: var(--color-ink);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 3.75rem;
+  font-weight: 400;
+  line-height: 1.08;
+}
+
+.welcome-description {
+  max-width: 370px;
+  margin: 22px 0 0;
+  color: var(--color-muted);
+  font-size: 1.125rem;
+  line-height: 1.7;
+}
+
+.welcome-art {
+  position: relative;
+  display: grid;
+  min-height: 300px;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--color-pink-pale);
+}
+
+.welcome-art::before,
+.welcome-art::after {
+  position: absolute;
+  width: 210px;
+  height: 210px;
+  border: 1px solid rgb(161 84 104 / 14%);
+  border-radius: 50%;
+  content: "";
+}
+
+.welcome-art::after {
+  width: 280px;
+  height: 280px;
+}
+
+.welcome-art .brand-mark {
+  z-index: 1;
+  width: 184px;
+  height: 138px;
+  transform: rotate(-8deg);
+}
+
+.art-caption {
+  position: absolute;
+  top: 28px;
+  left: 30px;
+  color: var(--color-pink-deep);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1rem;
+  font-style: italic;
+}
+
+.art-sparkle {
+  position: absolute;
+  right: 32px;
+  bottom: 26px;
+  color: var(--color-pink-deep);
+  font-size: 1.25rem;
+}
+
+.site-footer {
+  display: flex;
+  min-height: 68px;
+  align-items: center;
+  justify-content: center;
+  border-top: 1px solid var(--color-line);
+  text-align: center;
+}
+
+@media (max-width: 700px) {
+  .site-shell {
+    padding: 0 24px;
+  }
+
+  .site-header {
+    min-height: 72px;
+  }
+
+  .welcome {
+    grid-template-columns: 1fr;
+    gap: 38px;
+    padding: 56px 0;
+  }
+
+  h1 {
+    font-size: 3rem;
+  }
+
+  .welcome-art {
+    min-height: 230px;
+  }
+
+  .welcome-art .brand-mark {
+    width: 150px;
+    height: 112px;
+  }
+}
+
+@media (max-width: 380px) {
+  .site-shell {
+    padding: 0 18px;
+  }
+
+  .header-note {
+    font-size: 0.75rem;
+  }
+
+  h1 {
+    font-size: 2.625rem;
+  }
+}

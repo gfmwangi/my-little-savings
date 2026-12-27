@@ -1,0 +1,176 @@
+// use prisma-8
+capabilities {
+  +postgres18
+  +postgresDriver
+}
+
+enum SavingsGoalStatus {
+  @@type("pg/text@1")
+  ACTIVE = "active"
+  COMPLETED = "completed"
+  ARCHIVED = "archived"
+}
+
+enum SavingsTransactionType {
+  @@type("pg/text@1")
+  DEPOSIT = "deposit"
+  WITHDRAWAL = "withdrawal"
+  REVERSAL = "reversal"
+  ADJUSTMENT = "adjustment"
+}
+
+model User {
+  id                  Uuid                 @id @onCreate(uuid())
+  email               String               @unique
+  username            String               @unique
+  passwordHash        String
+  createdAt           temporal.CreatedAt
+  updatedAt           temporal.UpdatedAt
+
+  savingsGoals        SavingsGoal[]
+  savingsTransactions SavingsTransaction[]
+
+  @@map("users")
+  @@rls
+}
+
+model SavingsGoal {
+  id           Uuid               @id @onCreate(uuid())
+  ownerId      Uuid
+  name         String
+  targetAmount BigInt
+  targetDate   Date?
+  status       SavingsGoalStatus  @default(ACTIVE)
+  createdAt    temporal.CreatedAt
+  updatedAt    temporal.UpdatedAt
+
+  owner        User               @relation(fields: [ownerId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  allocations  GoalAllocation[]
+
+  @@index([ownerId, status], name: "savings_goal_owner_status")
+  @@check(expression: sql`"targetAmount" > 0`, name: "savings_goal_positive_target")
+  @@map("savings_goals")
+  @@rls
+}
+
+model SavingsTransaction {
+  id                    Uuid                   @id @onCreate(uuid())
+  ownerId               Uuid
+  type                  SavingsTransactionType
+  amountMinorUnits      BigInt
+  description           String?
+  reversedTransactionId Uuid?
+  createdAt             temporal.CreatedAt
+
+  owner                 User                   @relation(fields: [ownerId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  reversedTransaction   SavingsTransaction?    @relation("TransactionReversal", fields: [reversedTransactionId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  reversals             SavingsTransaction[]   @relation("TransactionReversal")
+  allocations           GoalAllocation[]
+
+  @@index([ownerId, createdAt], name: "savings_transaction_owner_created")
+  @@index([reversedTransactionId], name: "savings_transaction_reversal")
+  @@check(expression: sql`"amountMinorUnits" > 0`, name: "savings_transaction_positive_amount")
+  @@map("savings_transactions")
+  @@rls
+}
+
+model GoalAllocation {
+  id                  Uuid               @id @onCreate(uuid())
+  transactionId       Uuid
+  goalId              Uuid?
+  allocatedMinorUnits BigInt
+  createdAt           temporal.CreatedAt
+
+  transaction         SavingsTransaction @relation(fields: [transactionId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  goal                SavingsGoal?       @relation(fields: [goalId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+
+  @@index([transactionId], name: "goal_allocation_transaction")
+  @@index([goalId], name: "goal_allocation_goal")
+  @@check(expression: sql`"allocatedMinorUnits" > 0`, name: "goal_allocation_positive_amount")
+  @@map("goal_allocations")
+  @@rls
+}
+
+namespace unbound {
+  role app_user {
+  }
+}
+
+policy_select user_self_read {
+  target = User
+  roles = [app_user]
+  using = sql`"id" = current_setting('app.user_id', true)::uuid`
+}
+
+policy_select goal_owner_read {
+  target = SavingsGoal
+  roles = [app_user]
+  using = sql`"ownerId" = current_setting('app.user_id', true)::uuid`
+}
+
+policy_select transaction_owner_read {
+  target = SavingsTransaction
+  roles = [app_user]
+  using = sql`"ownerId" = current_setting('app.user_id', true)::uuid`
+}
+
+policy_select allocation_owner_read {
+  target = GoalAllocation
+  roles = [app_user]
+  using = sql`EXISTS (
+    SELECT 1
+    FROM "savings_transactions" transaction
+    WHERE transaction."id" = "transactionId"
+      AND transaction."ownerId" = current_setting('app.user_id', true)::uuid
+  )`
+}
+
+policy_insert user_self_write {
+  target = User
+  roles = [app_user]
+  withCheck = sql`"id" = current_setting('app.user_id', true)::uuid`
+}
+
+policy_insert goal_owner_write {
+  target = SavingsGoal
+  roles = [app_user]
+  withCheck = sql`"ownerId" = current_setting('app.user_id', true)::uuid`
+}
+
+policy_insert transaction_owner_write {
+  target = SavingsTransaction
+  roles = [app_user]
+  withCheck = sql`"ownerId" = current_setting('app.user_id', true)::uuid`
+}
+
+policy_insert allocation_owner_write {
+  target = GoalAllocation
+  roles = [app_user]
+  withCheck = sql`EXISTS (
+    SELECT 1
+    FROM "savings_transactions" transaction
+    WHERE transaction."id" = "transactionId"
+      AND transaction."ownerId" = current_setting('app.user_id', true)::uuid
+  )`
+}
+
+policy_update user_self_update {
+  target = User
+  roles = [app_user]
+  using = sql`"id" = current_setting('app.user_id', true)::uuid`
+  withCheck = sql`"id" = current_setting('app.user_id', true)::uuid`
+}
+
+policy_update goal_owner_update {
+  target = SavingsGoal
+  roles = [app_user]
+  using = sql`"ownerId" = current_setting('app.user_id', true)::uuid`
+  withCheck = sql`"ownerId" = current_setting('app.user_id', true)::uuid`
+}
+
+policy_delete goal_owner_delete {
+  target = SavingsGoal
+  roles = [app_user]
+  using = sql`"ownerId" = current_setting('app.user_id', true)::uuid`
+}
+

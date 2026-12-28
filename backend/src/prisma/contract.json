@@ -593,19 +593,6 @@
               "tableName": "goal_allocations",
               "withCheck": "EXISTS (\n    SELECT 1\n    FROM \"savings_transactions\" transaction\n    WHERE transaction.\"id\" = \"transactionId\"\n      AND transaction.\"ownerId\" = current_setting('app.user_id', true)::uuid\n  ) AND (\n    \"goalId\" IS NULL\n    OR EXISTS (\n      SELECT 1\n      FROM \"savings_goals\" goal\n      WHERE goal.\"id\" = \"goalId\"\n        AND goal.\"ownerId\" = current_setting('app.user_id', true)::uuid\n    )\n  )"
             },
-            "goal_owner_delete": {
-              "kind": "policy",
-              "name": "goal_owner_delete_24d80747",
-              "namespaceId": "public",
-              "operation": "delete",
-              "permissive": true,
-              "prefix": "goal_owner_delete",
-              "roles": [
-                "app_user"
-              ],
-              "tableName": "savings_goals",
-              "using": "\"ownerId\" = current_setting('app.user_id', true)::uuid"
-            },
             "goal_owner_read": {
               "kind": "policy",
               "name": "goal_owner_read_3c9cd01d",
@@ -1194,7 +1181,7 @@
         "kind": "postgres-unbound-schema"
       }
     },
-    "storageHash": "3d24447c28076a04edee30c379351accd64c7191239d11d062fce58bd8f78eb8"
+    "storageHash": "9f62419011ea2a2b2679db1c803d47e22a39aad3a0b4eb939a847c5fcb1c81f1"
   },
   "execution": {
     "executionHash": "2614f86adf5906a9a2e9949b95cad6a4b93444c3aa0cb6a3882d0dee4ef77afb",

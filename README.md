@@ -85,7 +85,7 @@ $env:ALLOW_FINANCIAL_INTEGRITY_TESTS="1"
 npm run test:integration
 ```
 
-The integration suite uses transactions and should be run only against an isolated test database. It must not be run against development or production data.
+The integration suite uses transactions and should be run only against an isolated test database named `my_little_savings_test` on localhost. It rejects remote hosts and unrelated database names. It must not be run against development or production data. See [backend/tests/POSTGRES_TEST_SETUP.md](backend/tests/POSTGRES_TEST_SETUP.md) for the exact setup, migration, and cleanup commands requiring approval.
 
 ## Project structure
 

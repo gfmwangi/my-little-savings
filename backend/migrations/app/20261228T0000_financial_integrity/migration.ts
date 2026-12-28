@@ -1,6 +1,6 @@
 #!/usr/bin/env -S node
-import type { Contract as End } from '../../snapshots/3d24447c28076a04edee30c379351accd64c7191239d11d062fce58bd8f78eb8/contract';
-import endContract from '../../snapshots/3d24447c28076a04edee30c379351accd64c7191239d11d062fce58bd8f78eb8/contract.json' with { type: 'json' };
+import type { Contract as End } from '../../snapshots/9f62419011ea2a2b2679db1c803d47e22a39aad3a0b4eb939a847c5fcb1c81f1/contract';
+import endContract from '../../snapshots/9f62419011ea2a2b2679db1c803d47e22a39aad3a0b4eb939a847c5fcb1c81f1/contract.json' with { type: 'json' };
 import {
   Migration,
   MigrationCLI,
@@ -277,19 +277,6 @@ export default class M extends Migration<never, End> {
         schema: 'public',
         table: 'savings_goals',
         policy: {
-          naming: { kind: 'wire', prefix: 'goal_owner_delete', hash: '24d80747' },
-          tableName: 'savings_goals',
-          namespaceId: 'public',
-          operation: 'delete',
-          roles: ['app_user'],
-          using: sql`"ownerId" = current_setting('app.user_id', true)::uuid`,
-          permissive: true,
-        },
-      }),
-      this.createRlsPolicy({
-        schema: 'public',
-        table: 'savings_goals',
-        policy: {
           naming: { kind: 'wire', prefix: 'goal_owner_read', hash: '3c9cd01d' },
           tableName: 'savings_goals',
           namespaceId: 'public',
@@ -394,38 +381,24 @@ export default class M extends Migration<never, End> {
       }),
       rawSql({
         id: 'financial_integrity.role_and_grants',
-        label: 'Configure application role and financial table grants',
+        label: 'Configure application role and scoped financial grants',
         operationClass: 'additive',
         target: { id: 'postgres' },
         precheck: [],
         execute: [
           {
-            description: 'create app_user role when missing',
-            sql: `DO $financial_role$
-BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_user') THEN
-    CREATE ROLE app_user NOLOGIN;
-  END IF;
-END
-$financial_role$`,
-          },
-          {
-            description: 'enable and force RLS on financial tables',
+            description: 'enable RLS on financial tables',
             sql: `ALTER TABLE "public"."users" ENABLE ROW LEVEL SECURITY;
-ALTER TABLE "public"."users" FORCE ROW LEVEL SECURITY;
 ALTER TABLE "public"."savings_goals" ENABLE ROW LEVEL SECURITY;
-ALTER TABLE "public"."savings_goals" FORCE ROW LEVEL SECURITY;
 ALTER TABLE "public"."savings_transactions" ENABLE ROW LEVEL SECURITY;
-ALTER TABLE "public"."savings_transactions" FORCE ROW LEVEL SECURITY;
-ALTER TABLE "public"."goal_allocations" ENABLE ROW LEVEL SECURITY;
-ALTER TABLE "public"."goal_allocations" FORCE ROW LEVEL SECURITY;`,
+ALTER TABLE "public"."goal_allocations" ENABLE ROW LEVEL SECURITY;`,
           },
           {
-            description: 'grant scoped application privileges',
+            description: 'grant scoped app_user privileges',
             sql: `GRANT USAGE ON SCHEMA "public" TO app_user;
 REVOKE ALL ON TABLE "public"."users", "public"."savings_goals", "public"."savings_transactions", "public"."goal_allocations" FROM app_user;
 GRANT SELECT, INSERT, UPDATE ON TABLE "public"."users" TO app_user;
-GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "public"."savings_goals" TO app_user;
+GRANT SELECT, INSERT, UPDATE ON TABLE "public"."savings_goals" TO app_user;
 GRANT SELECT, INSERT ON TABLE "public"."savings_transactions" TO app_user;
 GRANT SELECT, INSERT ON TABLE "public"."goal_allocations" TO app_user;`,
           },
@@ -437,13 +410,14 @@ GRANT SELECT, INSERT ON TABLE "public"."goal_allocations" TO app_user;`,
       }),
       rawSql({
         id: 'financial_integrity.reversal_uniqueness',
-        label: 'Enforce one reversal per original transaction',
+        label: 'Prevent duplicate reversals',
         operationClass: 'additive',
         target: { id: 'postgres' },
         precheck: [],
         execute: [{
-          description: 'create partial unique reversal index',
-          sql: `CREATE UNIQUE INDEX "savings_transactions_one_reversal_per_original"
+          description: 'create unique reversal index',
+          sql: `DROP INDEX IF EXISTS "public"."savings_transactions_one_reversal_per_original";
+CREATE UNIQUE INDEX "savings_transactions_one_reversal_per_original"
 ON "public"."savings_transactions" ("reversedTransactionId")
 WHERE "reversedTransactionId" IS NOT NULL`,
         }],
@@ -460,7 +434,7 @@ WHERE "reversedTransactionId" IS NOT NULL`,
         precheck: [],
         execute: [
           {
-            description: 'create immutable history trigger function',
+            description: 'create immutable history function',
             sql: `CREATE OR REPLACE FUNCTION "public"."prevent_financial_history_mutation"()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -469,16 +443,21 @@ BEGIN
   RAISE EXCEPTION 'Financial history is immutable; insert a compensating transaction instead'
     USING ERRCODE = '55000';
 END
-$immutable$`,
+$immutable$;
+REVOKE ALL ON FUNCTION "public"."prevent_financial_history_mutation"() FROM PUBLIC;`,
           },
           {
             description: 'block transaction updates and deletes',
-            sql: `CREATE TRIGGER "savings_transactions_immutable_update" BEFORE UPDATE ON "public"."savings_transactions" FOR EACH ROW EXECUTE FUNCTION "public"."prevent_financial_history_mutation"();
+            sql: `DROP TRIGGER IF EXISTS "savings_transactions_immutable_update" ON "public"."savings_transactions";
+DROP TRIGGER IF EXISTS "savings_transactions_immutable_delete" ON "public"."savings_transactions";
+CREATE TRIGGER "savings_transactions_immutable_update" BEFORE UPDATE ON "public"."savings_transactions" FOR EACH ROW EXECUTE FUNCTION "public"."prevent_financial_history_mutation"();
 CREATE TRIGGER "savings_transactions_immutable_delete" BEFORE DELETE ON "public"."savings_transactions" FOR EACH ROW EXECUTE FUNCTION "public"."prevent_financial_history_mutation"();`,
           },
           {
             description: 'block allocation updates and deletes',
-            sql: `CREATE TRIGGER "goal_allocations_immutable_update" BEFORE UPDATE ON "public"."goal_allocations" FOR EACH ROW EXECUTE FUNCTION "public"."prevent_financial_history_mutation"();
+            sql: `DROP TRIGGER IF EXISTS "goal_allocations_immutable_update" ON "public"."goal_allocations";
+DROP TRIGGER IF EXISTS "goal_allocations_immutable_delete" ON "public"."goal_allocations";
+CREATE TRIGGER "goal_allocations_immutable_update" BEFORE UPDATE ON "public"."goal_allocations" FOR EACH ROW EXECUTE FUNCTION "public"."prevent_financial_history_mutation"();
 CREATE TRIGGER "goal_allocations_immutable_delete" BEFORE DELETE ON "public"."goal_allocations" FOR EACH ROW EXECUTE FUNCTION "public"."prevent_financial_history_mutation"();`,
           },
         ],
@@ -489,12 +468,12 @@ CREATE TRIGGER "goal_allocations_immutable_delete" BEFORE DELETE ON "public"."go
       }),
       rawSql({
         id: 'financial_integrity.transaction_validation',
-        label: 'Validate inserts, reversal relationships, and locking',
+        label: 'Validate transaction inserts and reversal relationships',
         operationClass: 'additive',
         target: { id: 'postgres' },
         precheck: [],
         execute: [{
-          description: 'create transaction insert validator and lock owner',
+          description: 'create transaction insert validator',
           sql: `CREATE OR REPLACE FUNCTION "public"."validate_savings_transaction_insert"()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -506,16 +485,10 @@ BEGIN
   IF NEW."type" = 'adjustment' THEN
     RAISE EXCEPTION 'Adjustment transactions are not enabled; use deposit, withdrawal, or reversal';
   END IF;
-
   PERFORM 1 FROM "public"."users" WHERE "id" = NEW."ownerId" FOR UPDATE;
-
   IF NEW."type" = 'reversal' THEN
-    IF NEW."reversedTransactionId" IS NULL THEN
-      RAISE EXCEPTION 'A reversal must reference the original transaction';
-    END IF;
-    IF NEW."reversedTransactionId" = NEW."id" THEN
-      RAISE EXCEPTION 'A transaction cannot reverse itself';
-    END IF;
+    IF NEW."reversedTransactionId" IS NULL THEN RAISE EXCEPTION 'A reversal must reference the original transaction'; END IF;
+    IF NEW."reversedTransactionId" = NEW."id" THEN RAISE EXCEPTION 'A transaction cannot reverse itself'; END IF;
     SELECT * INTO original_record FROM "public"."savings_transactions" WHERE "id" = NEW."reversedTransactionId";
     IF NOT FOUND THEN RAISE EXCEPTION 'Reversed transaction does not exist'; END IF;
     IF original_record."ownerId" <> NEW."ownerId" THEN RAISE EXCEPTION 'A reversal must belong to the original transaction owner'; END IF;
@@ -527,7 +500,9 @@ BEGIN
   RETURN NEW;
 END
 $validation$;
-
+REVOKE ALL ON FUNCTION "public"."validate_savings_transaction_insert"() FROM PUBLIC;
+REVOKE ALL ON FUNCTION "public"."validate_savings_transaction_insert"() FROM app_user;
+DROP TRIGGER IF EXISTS "savings_transactions_validate_insert" ON "public"."savings_transactions";
 CREATE TRIGGER "savings_transactions_validate_insert"
 BEFORE INSERT ON "public"."savings_transactions"
 FOR EACH ROW EXECUTE FUNCTION "public"."validate_savings_transaction_insert"();`,
@@ -565,7 +540,9 @@ BEGIN
   RETURN NEW;
 END
 $allocation$;
-
+REVOKE ALL ON FUNCTION "public"."validate_goal_allocation_insert"() FROM PUBLIC;
+REVOKE ALL ON FUNCTION "public"."validate_goal_allocation_insert"() FROM app_user;
+DROP TRIGGER IF EXISTS "goal_allocations_validate_insert" ON "public"."goal_allocations";
 CREATE TRIGGER "goal_allocations_validate_insert"
 BEFORE INSERT ON "public"."goal_allocations"
 FOR EACH ROW EXECUTE FUNCTION "public"."validate_goal_allocation_insert"();`,
@@ -577,7 +554,7 @@ FOR EACH ROW EXECUTE FUNCTION "public"."validate_goal_allocation_insert"();`,
       }),
       rawSql({
         id: 'financial_integrity.reconciliation',
-        label: 'Reconcile allocations and atomically enforce savings balances',
+        label: 'Reconcile allocations and enforce balances atomically',
         operationClass: 'additive',
         target: { id: 'postgres' },
         precheck: [],
@@ -684,12 +661,14 @@ BEGIN
   RETURN NULL;
 END
 $reconcile$;
-
+REVOKE ALL ON FUNCTION "public"."reconcile_savings_transaction"() FROM PUBLIC;
+REVOKE ALL ON FUNCTION "public"."reconcile_savings_transaction"() FROM app_user;
+DROP TRIGGER IF EXISTS "savings_transactions_reconcile_insert" ON "public"."savings_transactions";
+DROP TRIGGER IF EXISTS "goal_allocations_reconcile_change" ON "public"."goal_allocations";
 CREATE CONSTRAINT TRIGGER "savings_transactions_reconcile_insert"
 AFTER INSERT OR UPDATE ON "public"."savings_transactions"
 DEFERRABLE INITIALLY DEFERRED
 FOR EACH ROW EXECUTE FUNCTION "public"."reconcile_savings_transaction"();
-
 CREATE CONSTRAINT TRIGGER "goal_allocations_reconcile_change"
 AFTER INSERT OR UPDATE OR DELETE ON "public"."goal_allocations"
 DEFERRABLE INITIALLY DEFERRED

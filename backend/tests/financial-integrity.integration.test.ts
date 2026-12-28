@@ -1,11 +1,33 @@
 import assert from "node:assert/strict";
-import test, { type TestContext } from "node:test";
+import test, { after, type TestContext } from "node:test";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 
 const { Pool } = pg;
 const integrationUrl = process.env.TEST_DATABASE_URL;
-const integrationEnabled = integrationUrl !== undefined && process.env.ALLOW_FINANCIAL_INTEGRITY_TESTS === "1";
+const optIn = process.env.ALLOW_FINANCIAL_INTEGRITY_TESTS === "1";
+
+function validateTestDatabaseUrl(value: string | undefined): void {
+  if (!value) throw new Error("TEST_DATABASE_URL is required when integration opt-in is enabled");
+
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new Error("TEST_DATABASE_URL must be a valid PostgreSQL URL");
+  }
+
+  const localHosts = new Set(["localhost", "127.0.0.1", "::1"]);
+  if (!localHosts.has(url.hostname) || url.pathname !== "/my_little_savings_test") {
+    throw new Error("TEST_DATABASE_URL must target local database my_little_savings_test");
+  }
+  if (url.protocol !== "postgresql:" && url.protocol !== "postgres:") {
+    throw new Error("TEST_DATABASE_URL must use a PostgreSQL URL scheme");
+  }
+}
+
+if (optIn) validateTestDatabaseUrl(integrationUrl);
+const integrationEnabled = optIn && integrationUrl !== undefined;
 
 function integrationTest(name: string, run: (context: TestContext) => Promise<void>) {
   test(name, { skip: !integrationEnabled && "Set TEST_DATABASE_URL and ALLOW_FINANCIAL_INTEGRITY_TESTS=1 to run PostgreSQL integration tests" }, run);
@@ -14,6 +36,10 @@ function integrationTest(name: string, run: (context: TestContext) => Promise<vo
 const pool = integrationUrl
   ? new Pool({ connectionString: integrationUrl, max: 4 })
   : undefined;
+
+after(async () => {
+  await pool?.end();
+});
 
 async function withRollback<T>(run: (client: pg.PoolClient) => Promise<T>): Promise<T> {
   if (!pool) throw new Error("Integration database is not configured");
@@ -80,11 +106,6 @@ async function insertAllocation(
      VALUES ($1, $2, $3, $4, $5)`,
     [randomUUID(), transactionId, goalId, amount.toString(), new Date()],
   );
-}
-
-async function commitLedger(client: pg.PoolClient, run: () => Promise<void>) {
-  await run();
-  await client.query("COMMIT");
 }
 
 integrationTest("correct allocation totals are accepted", async () => {
@@ -173,6 +194,58 @@ integrationTest("transactions and allocations cannot be updated or deleted", asy
     await insertAllocation(client, transactionId, 1000n, null);
     await client.query(`DELETE FROM "goal_allocations" WHERE "transactionId" = $1`, [transactionId]);
   }));
+});
+
+integrationTest("invalid reversal allocations are rejected", async () => {
+  await assert.rejects(withRollback(async (client) => {
+    const ownerId = await insertUser(client, "bad-reversal-alloc");
+    const goalId = await insertGoal(client, ownerId, "Bad reversal goal");
+    const depositId = await insertTransaction(client, ownerId, "deposit", 1000n);
+    await insertAllocation(client, depositId, 600n, goalId);
+    await insertAllocation(client, depositId, 400n, null);
+
+    const reversalId = await insertTransaction(client, ownerId, "reversal", 1000n, depositId);
+    await insertAllocation(client, reversalId, 1000n, null);
+  }));
+});
+
+integrationTest("RLS isolates users from each other's records", async () => {
+  await withRollback(async (client) => {
+    const ownerA = await insertUser(client, "rls-a");
+    const ownerB = await insertUser(client, "rls-b");
+    const transactionA = await insertTransaction(client, ownerA, "deposit", 1000n);
+    await insertAllocation(client, transactionA, 1000n, null);
+    const transactionB = await insertTransaction(client, ownerB, "deposit", 2000n);
+    await insertAllocation(client, transactionB, 2000n, null);
+
+    await client.query("SET LOCAL ROLE app_user");
+    await client.query("SELECT set_config('app.user_id', $1, true)", [ownerA]);
+
+    const transactions = await client.query(
+      `SELECT "ownerId" FROM "savings_transactions" WHERE "ownerId" = $1 OR "ownerId" = $2`,
+      [ownerA, ownerB],
+    );
+    assert.deepEqual(transactions.rows.map((row) => row.ownerId), [ownerA]);
+  });
+});
+
+integrationTest("failed integrity checks roll back all ledger inserts", async () => {
+  await assert.rejects(withRollback(async (client) => {
+    const ownerId = await insertUser(client, "rollback");
+    const depositId = await insertTransaction(client, ownerId, "deposit", 1000n);
+    await insertAllocation(client, depositId, 1000n, null);
+
+    const withdrawalId = await insertTransaction(client, ownerId, "withdrawal", 1500n);
+    await insertAllocation(client, withdrawalId, 1500n, null);
+  }));
+
+  await withRollback(async (client) => {
+    const count = await client.query(
+      `SELECT count(*)::int AS count FROM "savings_transactions" WHERE "ownerId" IN
+       (SELECT "id" FROM "users" WHERE "email" LIKE 'rollback-%')`,
+    );
+    assert.equal(count.rows[0].count, 0);
+  });
 });
 
 integrationTest("concurrent withdrawals cannot spend the same balance", async () => {

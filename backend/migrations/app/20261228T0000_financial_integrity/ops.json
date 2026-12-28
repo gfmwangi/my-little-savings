@@ -1168,56 +1168,6 @@
     ]
   },
   {
-    "id": "rlsPolicy.public.savings_goals.goal_owner_delete_24d80747",
-    "label": "Create RLS policy \"goal_owner_delete_24d80747\" on \"savings_goals\"",
-    "operationClass": "additive",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "rlsPolicy",
-        "name": "goal_owner_delete_24d80747",
-        "table": "savings_goals"
-      }
-    },
-    "precheck": [
-      {
-        "description": "ensure RLS policy \"goal_owner_delete_24d80747\" does not exist",
-        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
-        "params": [
-          "public",
-          "savings_goals",
-          "goal_owner_delete_24d80747"
-        ],
-        "expectation": {
-          "expects": "absent",
-          "object": "RLS policy \"goal_owner_delete_24d80747\" on \"savings_goals\""
-        }
-      }
-    ],
-    "execute": [
-      {
-        "description": "create RLS policy \"goal_owner_delete_24d80747\"",
-        "sql": "CREATE POLICY \"goal_owner_delete_24d80747\" ON \"public\".\"savings_goals\" AS PERMISSIVE FOR DELETE TO app_user USING (\"ownerId\" = current_setting('app.user_id', true)::uuid)",
-        "params": []
-      }
-    ],
-    "postcheck": [
-      {
-        "description": "verify RLS policy \"goal_owner_delete_24d80747\" exists with the planned command, roles and permissiveness",
-        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
-        "params": [
-          "public",
-          "savings_goals",
-          "goal_owner_delete_24d80747",
-          "DELETE",
-          "PERMISSIVE",
-          "[\"app_user\"]"
-        ]
-      }
-    ]
-  },
-  {
     "id": "rlsPolicy.public.savings_goals.goal_owner_read_3c9cd01d",
     "label": "Create RLS policy \"goal_owner_read_3c9cd01d\" on \"savings_goals\"",
     "operationClass": "additive",
@@ -1619,7 +1569,7 @@
   },
   {
     "id": "financial_integrity.role_and_grants",
-    "label": "Configure application role and financial table grants",
+    "label": "Configure application role and scoped financial grants",
     "operationClass": "additive",
     "target": {
       "id": "postgres"
@@ -1627,16 +1577,12 @@
     "precheck": [],
     "execute": [
       {
-        "description": "create app_user role when missing",
-        "sql": "DO $financial_role$\nBEGIN\n  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_user') THEN\n    CREATE ROLE app_user NOLOGIN;\n  END IF;\nEND\n$financial_role$"
+        "description": "enable RLS on financial tables",
+        "sql": "ALTER TABLE \"public\".\"users\" ENABLE ROW LEVEL SECURITY;\nALTER TABLE \"public\".\"savings_goals\" ENABLE ROW LEVEL SECURITY;\nALTER TABLE \"public\".\"savings_transactions\" ENABLE ROW LEVEL SECURITY;\nALTER TABLE \"public\".\"goal_allocations\" ENABLE ROW LEVEL SECURITY;"
       },
       {
-        "description": "enable and force RLS on financial tables",
-        "sql": "ALTER TABLE \"public\".\"users\" ENABLE ROW LEVEL SECURITY;\nALTER TABLE \"public\".\"users\" FORCE ROW LEVEL SECURITY;\nALTER TABLE \"public\".\"savings_goals\" ENABLE ROW LEVEL SECURITY;\nALTER TABLE \"public\".\"savings_goals\" FORCE ROW LEVEL SECURITY;\nALTER TABLE \"public\".\"savings_transactions\" ENABLE ROW LEVEL SECURITY;\nALTER TABLE \"public\".\"savings_transactions\" FORCE ROW LEVEL SECURITY;\nALTER TABLE \"public\".\"goal_allocations\" ENABLE ROW LEVEL SECURITY;\nALTER TABLE \"public\".\"goal_allocations\" FORCE ROW LEVEL SECURITY;"
-      },
-      {
-        "description": "grant scoped application privileges",
-        "sql": "GRANT USAGE ON SCHEMA \"public\" TO app_user;\nREVOKE ALL ON TABLE \"public\".\"users\", \"public\".\"savings_goals\", \"public\".\"savings_transactions\", \"public\".\"goal_allocations\" FROM app_user;\nGRANT SELECT, INSERT, UPDATE ON TABLE \"public\".\"users\" TO app_user;\nGRANT SELECT, INSERT, UPDATE, DELETE ON TABLE \"public\".\"savings_goals\" TO app_user;\nGRANT SELECT, INSERT ON TABLE \"public\".\"savings_transactions\" TO app_user;\nGRANT SELECT, INSERT ON TABLE \"public\".\"goal_allocations\" TO app_user;"
+        "description": "grant scoped app_user privileges",
+        "sql": "GRANT USAGE ON SCHEMA \"public\" TO app_user;\nREVOKE ALL ON TABLE \"public\".\"users\", \"public\".\"savings_goals\", \"public\".\"savings_transactions\", \"public\".\"goal_allocations\" FROM app_user;\nGRANT SELECT, INSERT, UPDATE ON TABLE \"public\".\"users\" TO app_user;\nGRANT SELECT, INSERT, UPDATE ON TABLE \"public\".\"savings_goals\" TO app_user;\nGRANT SELECT, INSERT ON TABLE \"public\".\"savings_transactions\" TO app_user;\nGRANT SELECT, INSERT ON TABLE \"public\".\"goal_allocations\" TO app_user;"
       }
     ],
     "postcheck": [
@@ -1648,7 +1594,7 @@
   },
   {
     "id": "financial_integrity.reversal_uniqueness",
-    "label": "Enforce one reversal per original transaction",
+    "label": "Prevent duplicate reversals",
     "operationClass": "additive",
     "target": {
       "id": "postgres"
@@ -1656,8 +1602,8 @@
     "precheck": [],
     "execute": [
       {
-        "description": "create partial unique reversal index",
-        "sql": "CREATE UNIQUE INDEX \"savings_transactions_one_reversal_per_original\"\nON \"public\".\"savings_transactions\" (\"reversedTransactionId\")\nWHERE \"reversedTransactionId\" IS NOT NULL"
+        "description": "create unique reversal index",
+        "sql": "DROP INDEX IF EXISTS \"public\".\"savings_transactions_one_reversal_per_original\";\nCREATE UNIQUE INDEX \"savings_transactions_one_reversal_per_original\"\nON \"public\".\"savings_transactions\" (\"reversedTransactionId\")\nWHERE \"reversedTransactionId\" IS NOT NULL"
       }
     ],
     "postcheck": [
@@ -1677,16 +1623,16 @@
     "precheck": [],
     "execute": [
       {
-        "description": "create immutable history trigger function",
-        "sql": "CREATE OR REPLACE FUNCTION \"public\".\"prevent_financial_history_mutation\"()\nRETURNS trigger\nLANGUAGE plpgsql\nAS $immutable$\nBEGIN\n  RAISE EXCEPTION 'Financial history is immutable; insert a compensating transaction instead'\n    USING ERRCODE = '55000';\nEND\n$immutable$"
+        "description": "create immutable history function",
+        "sql": "CREATE OR REPLACE FUNCTION \"public\".\"prevent_financial_history_mutation\"()\nRETURNS trigger\nLANGUAGE plpgsql\nAS $immutable$\nBEGIN\n  RAISE EXCEPTION 'Financial history is immutable; insert a compensating transaction instead'\n    USING ERRCODE = '55000';\nEND\n$immutable$;\nREVOKE ALL ON FUNCTION \"public\".\"prevent_financial_history_mutation\"() FROM PUBLIC;"
       },
       {
         "description": "block transaction updates and deletes",
-        "sql": "CREATE TRIGGER \"savings_transactions_immutable_update\" BEFORE UPDATE ON \"public\".\"savings_transactions\" FOR EACH ROW EXECUTE FUNCTION \"public\".\"prevent_financial_history_mutation\"();\nCREATE TRIGGER \"savings_transactions_immutable_delete\" BEFORE DELETE ON \"public\".\"savings_transactions\" FOR EACH ROW EXECUTE FUNCTION \"public\".\"prevent_financial_history_mutation\"();"
+        "sql": "DROP TRIGGER IF EXISTS \"savings_transactions_immutable_update\" ON \"public\".\"savings_transactions\";\nDROP TRIGGER IF EXISTS \"savings_transactions_immutable_delete\" ON \"public\".\"savings_transactions\";\nCREATE TRIGGER \"savings_transactions_immutable_update\" BEFORE UPDATE ON \"public\".\"savings_transactions\" FOR EACH ROW EXECUTE FUNCTION \"public\".\"prevent_financial_history_mutation\"();\nCREATE TRIGGER \"savings_transactions_immutable_delete\" BEFORE DELETE ON \"public\".\"savings_transactions\" FOR EACH ROW EXECUTE FUNCTION \"public\".\"prevent_financial_history_mutation\"();"
       },
       {
         "description": "block allocation updates and deletes",
-        "sql": "CREATE TRIGGER \"goal_allocations_immutable_update\" BEFORE UPDATE ON \"public\".\"goal_allocations\" FOR EACH ROW EXECUTE FUNCTION \"public\".\"prevent_financial_history_mutation\"();\nCREATE TRIGGER \"goal_allocations_immutable_delete\" BEFORE DELETE ON \"public\".\"goal_allocations\" FOR EACH ROW EXECUTE FUNCTION \"public\".\"prevent_financial_history_mutation\"();"
+        "sql": "DROP TRIGGER IF EXISTS \"goal_allocations_immutable_update\" ON \"public\".\"goal_allocations\";\nDROP TRIGGER IF EXISTS \"goal_allocations_immutable_delete\" ON \"public\".\"goal_allocations\";\nCREATE TRIGGER \"goal_allocations_immutable_update\" BEFORE UPDATE ON \"public\".\"goal_allocations\" FOR EACH ROW EXECUTE FUNCTION \"public\".\"prevent_financial_history_mutation\"();\nCREATE TRIGGER \"goal_allocations_immutable_delete\" BEFORE DELETE ON \"public\".\"goal_allocations\" FOR EACH ROW EXECUTE FUNCTION \"public\".\"prevent_financial_history_mutation\"();"
       }
     ],
     "postcheck": [
@@ -1698,7 +1644,7 @@
   },
   {
     "id": "financial_integrity.transaction_validation",
-    "label": "Validate inserts, reversal relationships, and locking",
+    "label": "Validate transaction inserts and reversal relationships",
     "operationClass": "additive",
     "target": {
       "id": "postgres"
@@ -1706,8 +1652,8 @@
     "precheck": [],
     "execute": [
       {
-        "description": "create transaction insert validator and lock owner",
-        "sql": "CREATE OR REPLACE FUNCTION \"public\".\"validate_savings_transaction_insert\"()\nRETURNS trigger\nLANGUAGE plpgsql\nSECURITY DEFINER\nSET search_path = public, pg_temp\nAS $validation$\nDECLARE original_record \"public\".\"savings_transactions\"%ROWTYPE;\nBEGIN\n  IF NEW.\"type\" = 'adjustment' THEN\n    RAISE EXCEPTION 'Adjustment transactions are not enabled; use deposit, withdrawal, or reversal';\n  END IF;\n\n  PERFORM 1 FROM \"public\".\"users\" WHERE \"id\" = NEW.\"ownerId\" FOR UPDATE;\n\n  IF NEW.\"type\" = 'reversal' THEN\n    IF NEW.\"reversedTransactionId\" IS NULL THEN\n      RAISE EXCEPTION 'A reversal must reference the original transaction';\n    END IF;\n    IF NEW.\"reversedTransactionId\" = NEW.\"id\" THEN\n      RAISE EXCEPTION 'A transaction cannot reverse itself';\n    END IF;\n    SELECT * INTO original_record FROM \"public\".\"savings_transactions\" WHERE \"id\" = NEW.\"reversedTransactionId\";\n    IF NOT FOUND THEN RAISE EXCEPTION 'Reversed transaction does not exist'; END IF;\n    IF original_record.\"ownerId\" <> NEW.\"ownerId\" THEN RAISE EXCEPTION 'A reversal must belong to the original transaction owner'; END IF;\n    IF original_record.\"type\" NOT IN ('deposit', 'withdrawal') THEN RAISE EXCEPTION 'Only deposits and withdrawals may be reversed'; END IF;\n    IF original_record.\"amountMinorUnits\" <> NEW.\"amountMinorUnits\" THEN RAISE EXCEPTION 'A reversal must fully reverse the original transaction amount'; END IF;\n  ELSE\n    IF NEW.\"reversedTransactionId\" IS NOT NULL THEN RAISE EXCEPTION 'Only reversal transactions may reference a reversed transaction'; END IF;\n  END IF;\n  RETURN NEW;\nEND\n$validation$;\n\nCREATE TRIGGER \"savings_transactions_validate_insert\"\nBEFORE INSERT ON \"public\".\"savings_transactions\"\nFOR EACH ROW EXECUTE FUNCTION \"public\".\"validate_savings_transaction_insert\"();"
+        "description": "create transaction insert validator",
+        "sql": "CREATE OR REPLACE FUNCTION \"public\".\"validate_savings_transaction_insert\"()\nRETURNS trigger\nLANGUAGE plpgsql\nSECURITY DEFINER\nSET search_path = public, pg_temp\nAS $validation$\nDECLARE original_record \"public\".\"savings_transactions\"%ROWTYPE;\nBEGIN\n  IF NEW.\"type\" = 'adjustment' THEN\n    RAISE EXCEPTION 'Adjustment transactions are not enabled; use deposit, withdrawal, or reversal';\n  END IF;\n  PERFORM 1 FROM \"public\".\"users\" WHERE \"id\" = NEW.\"ownerId\" FOR UPDATE;\n  IF NEW.\"type\" = 'reversal' THEN\n    IF NEW.\"reversedTransactionId\" IS NULL THEN RAISE EXCEPTION 'A reversal must reference the original transaction'; END IF;\n    IF NEW.\"reversedTransactionId\" = NEW.\"id\" THEN RAISE EXCEPTION 'A transaction cannot reverse itself'; END IF;\n    SELECT * INTO original_record FROM \"public\".\"savings_transactions\" WHERE \"id\" = NEW.\"reversedTransactionId\";\n    IF NOT FOUND THEN RAISE EXCEPTION 'Reversed transaction does not exist'; END IF;\n    IF original_record.\"ownerId\" <> NEW.\"ownerId\" THEN RAISE EXCEPTION 'A reversal must belong to the original transaction owner'; END IF;\n    IF original_record.\"type\" NOT IN ('deposit', 'withdrawal') THEN RAISE EXCEPTION 'Only deposits and withdrawals may be reversed'; END IF;\n    IF original_record.\"amountMinorUnits\" <> NEW.\"amountMinorUnits\" THEN RAISE EXCEPTION 'A reversal must fully reverse the original transaction amount'; END IF;\n  ELSE\n    IF NEW.\"reversedTransactionId\" IS NOT NULL THEN RAISE EXCEPTION 'Only reversal transactions may reference a reversed transaction'; END IF;\n  END IF;\n  RETURN NEW;\nEND\n$validation$;\nREVOKE ALL ON FUNCTION \"public\".\"validate_savings_transaction_insert\"() FROM PUBLIC;\nREVOKE ALL ON FUNCTION \"public\".\"validate_savings_transaction_insert\"() FROM app_user;\nDROP TRIGGER IF EXISTS \"savings_transactions_validate_insert\" ON \"public\".\"savings_transactions\";\nCREATE TRIGGER \"savings_transactions_validate_insert\"\nBEFORE INSERT ON \"public\".\"savings_transactions\"\nFOR EACH ROW EXECUTE FUNCTION \"public\".\"validate_savings_transaction_insert\"();"
       }
     ],
     "postcheck": [
@@ -1728,7 +1674,7 @@
     "execute": [
       {
         "description": "create allocation insert validator",
-        "sql": "CREATE OR REPLACE FUNCTION \"public\".\"validate_goal_allocation_insert\"()\nRETURNS trigger\nLANGUAGE plpgsql\nSECURITY DEFINER\nSET search_path = public, pg_temp\nAS $allocation$\nDECLARE transaction_owner uuid; goal_owner uuid;\nBEGIN\n  IF NEW.\"allocatedMinorUnits\" <= 0 THEN RAISE EXCEPTION 'Allocation amounts must be positive'; END IF;\n  SELECT \"ownerId\" INTO transaction_owner FROM \"public\".\"savings_transactions\" WHERE \"id\" = NEW.\"transactionId\";\n  IF NOT FOUND THEN RAISE EXCEPTION 'Allocation references a missing transaction'; END IF;\n  IF NEW.\"goalId\" IS NOT NULL THEN\n    SELECT \"ownerId\" INTO goal_owner FROM \"public\".\"savings_goals\" WHERE \"id\" = NEW.\"goalId\";\n    IF NOT FOUND THEN RAISE EXCEPTION 'Allocation references a missing goal'; END IF;\n    IF goal_owner <> transaction_owner THEN RAISE EXCEPTION 'Allocation goal and transaction owners must agree'; END IF;\n  END IF;\n  PERFORM 1 FROM \"public\".\"users\" WHERE \"id\" = transaction_owner FOR UPDATE;\n  RETURN NEW;\nEND\n$allocation$;\n\nCREATE TRIGGER \"goal_allocations_validate_insert\"\nBEFORE INSERT ON \"public\".\"goal_allocations\"\nFOR EACH ROW EXECUTE FUNCTION \"public\".\"validate_goal_allocation_insert\"();"
+        "sql": "CREATE OR REPLACE FUNCTION \"public\".\"validate_goal_allocation_insert\"()\nRETURNS trigger\nLANGUAGE plpgsql\nSECURITY DEFINER\nSET search_path = public, pg_temp\nAS $allocation$\nDECLARE transaction_owner uuid; goal_owner uuid;\nBEGIN\n  IF NEW.\"allocatedMinorUnits\" <= 0 THEN RAISE EXCEPTION 'Allocation amounts must be positive'; END IF;\n  SELECT \"ownerId\" INTO transaction_owner FROM \"public\".\"savings_transactions\" WHERE \"id\" = NEW.\"transactionId\";\n  IF NOT FOUND THEN RAISE EXCEPTION 'Allocation references a missing transaction'; END IF;\n  IF NEW.\"goalId\" IS NOT NULL THEN\n    SELECT \"ownerId\" INTO goal_owner FROM \"public\".\"savings_goals\" WHERE \"id\" = NEW.\"goalId\";\n    IF NOT FOUND THEN RAISE EXCEPTION 'Allocation references a missing goal'; END IF;\n    IF goal_owner <> transaction_owner THEN RAISE EXCEPTION 'Allocation goal and transaction owners must agree'; END IF;\n  END IF;\n  PERFORM 1 FROM \"public\".\"users\" WHERE \"id\" = transaction_owner FOR UPDATE;\n  RETURN NEW;\nEND\n$allocation$;\nREVOKE ALL ON FUNCTION \"public\".\"validate_goal_allocation_insert\"() FROM PUBLIC;\nREVOKE ALL ON FUNCTION \"public\".\"validate_goal_allocation_insert\"() FROM app_user;\nDROP TRIGGER IF EXISTS \"goal_allocations_validate_insert\" ON \"public\".\"goal_allocations\";\nCREATE TRIGGER \"goal_allocations_validate_insert\"\nBEFORE INSERT ON \"public\".\"goal_allocations\"\nFOR EACH ROW EXECUTE FUNCTION \"public\".\"validate_goal_allocation_insert\"();"
       }
     ],
     "postcheck": [
@@ -1740,7 +1686,7 @@
   },
   {
     "id": "financial_integrity.reconciliation",
-    "label": "Reconcile allocations and atomically enforce savings balances",
+    "label": "Reconcile allocations and enforce balances atomically",
     "operationClass": "additive",
     "target": {
       "id": "postgres"
@@ -1749,7 +1695,7 @@
     "execute": [
       {
         "description": "create deferred reconciliation trigger",
-        "sql": "CREATE OR REPLACE FUNCTION \"public\".\"reconcile_savings_transaction\"()\nRETURNS trigger\nLANGUAGE plpgsql\nSECURITY DEFINER\nSET search_path = public, pg_temp\nAS $reconcile$\nDECLARE\n  tx \"public\".\"savings_transactions\"%ROWTYPE;\n  original \"public\".\"savings_transactions\"%ROWTYPE;\n  allocated_total bigint;\n  overall_balance bigint;\n  goal_balance bigint;\n  unallocated_balance bigint;\n  allocation_row record;\nBEGIN\n  IF TG_TABLE_NAME = 'savings_transactions' THEN\n    SELECT * INTO tx FROM \"public\".\"savings_transactions\" WHERE \"id\" = NEW.\"id\";\n  ELSE\n    SELECT t.* INTO tx FROM \"public\".\"savings_transactions\" t\n    WHERE t.\"id\" = COALESCE(NEW.\"transactionId\", OLD.\"transactionId\");\n  END IF;\n  IF NOT FOUND THEN RETURN NULL; END IF;\n\n  PERFORM 1 FROM \"public\".\"users\" WHERE \"id\" = tx.\"ownerId\" FOR UPDATE;\n  IF tx.\"type\" = 'adjustment' THEN RAISE EXCEPTION 'Adjustment transactions are not enabled'; END IF;\n\n  SELECT COALESCE(sum(\"allocatedMinorUnits\"), 0) INTO allocated_total\n  FROM \"public\".\"goal_allocations\" WHERE \"transactionId\" = tx.\"id\";\n  IF allocated_total <> tx.\"amountMinorUnits\" THEN\n    RAISE EXCEPTION 'Allocation total % does not equal transaction amount %', allocated_total, tx.\"amountMinorUnits\";\n  END IF;\n\n  IF EXISTS (\n    SELECT 1 FROM \"public\".\"goal_allocations\" ga\n    LEFT JOIN \"public\".\"savings_goals\" sg ON sg.\"id\" = ga.\"goalId\"\n    WHERE ga.\"transactionId\" = tx.\"id\"\n      AND (ga.\"goalId\" IS NOT NULL AND sg.\"ownerId\" <> tx.\"ownerId\")\n  ) THEN RAISE EXCEPTION 'Transaction, goal, and allocation owners must agree'; END IF;\n\n  IF tx.\"type\" = 'reversal' THEN\n    SELECT * INTO original FROM \"public\".\"savings_transactions\" WHERE \"id\" = tx.\"reversedTransactionId\";\n    IF original.\"ownerId\" <> tx.\"ownerId\" OR original.\"type\" NOT IN ('deposit','withdrawal') OR original.\"amountMinorUnits\" <> tx.\"amountMinorUnits\" THEN\n      RAISE EXCEPTION 'Invalid reversal transaction';\n    END IF;\n    IF EXISTS (\n      (SELECT \"goalId\", sum(\"allocatedMinorUnits\") FROM \"public\".\"goal_allocations\" WHERE \"transactionId\" = original.\"id\" GROUP BY \"goalId\")\n      EXCEPT\n      (SELECT \"goalId\", sum(\"allocatedMinorUnits\") FROM \"public\".\"goal_allocations\" WHERE \"transactionId\" = tx.\"id\" GROUP BY \"goalId\")\n    ) OR EXISTS (\n      (SELECT \"goalId\", sum(\"allocatedMinorUnits\") FROM \"public\".\"goal_allocations\" WHERE \"transactionId\" = tx.\"id\" GROUP BY \"goalId\")\n      EXCEPT\n      (SELECT \"goalId\", sum(\"allocatedMinorUnits\") FROM \"public\".\"goal_allocations\" WHERE \"transactionId\" = original.\"id\" GROUP BY \"goalId\")\n    ) THEN RAISE EXCEPTION 'A reversal must mirror the original transaction allocations'; END IF;\n  END IF;\n\n  SELECT COALESCE(sum(CASE st.\"type\"\n    WHEN 'deposit' THEN st.\"amountMinorUnits\"\n    WHEN 'withdrawal' THEN -st.\"amountMinorUnits\"\n    WHEN 'reversal' THEN CASE reversed.\"type\" WHEN 'deposit' THEN -st.\"amountMinorUnits\" WHEN 'withdrawal' THEN st.\"amountMinorUnits\" ELSE 0 END\n    ELSE 0 END), 0)\n  INTO overall_balance\n  FROM \"public\".\"savings_transactions\" st\n  LEFT JOIN \"public\".\"savings_transactions\" reversed ON reversed.\"id\" = st.\"reversedTransactionId\"\n  WHERE st.\"ownerId\" = tx.\"ownerId\";\n  IF overall_balance < 0 THEN RAISE EXCEPTION 'Withdrawal would exceed overall available savings'; END IF;\n\n  IF tx.\"type\" = 'withdrawal' THEN\n    FOR allocation_row IN\n      SELECT \"goalId\", sum(\"allocatedMinorUnits\") AS amount\n      FROM \"public\".\"goal_allocations\" WHERE \"transactionId\" = tx.\"id\" GROUP BY \"goalId\"\n    LOOP\n      IF allocation_row.\"goalId\" IS NULL THEN\n        SELECT COALESCE(sum(CASE st.\"type\"\n          WHEN 'deposit' THEN ga.\"allocatedMinorUnits\"\n          WHEN 'withdrawal' THEN -ga.\"allocatedMinorUnits\"\n          WHEN 'reversal' THEN CASE reversed.\"type\" WHEN 'deposit' THEN -ga.\"allocatedMinorUnits\" WHEN 'withdrawal' THEN ga.\"allocatedMinorUnits\" ELSE 0 END\n          ELSE 0 END), 0)\n        INTO unallocated_balance\n        FROM \"public\".\"savings_transactions\" st\n        JOIN \"public\".\"goal_allocations\" ga ON ga.\"transactionId\" = st.\"id\"\n        LEFT JOIN \"public\".\"savings_transactions\" reversed ON reversed.\"id\" = st.\"reversedTransactionId\"\n        WHERE st.\"ownerId\" = tx.\"ownerId\" AND ga.\"goalId\" IS NULL;\n        IF unallocated_balance < 0 THEN RAISE EXCEPTION 'Withdrawal would exceed available unallocated savings'; END IF;\n      ELSE\n        SELECT COALESCE(sum(CASE st.\"type\"\n          WHEN 'deposit' THEN ga.\"allocatedMinorUnits\"\n          WHEN 'withdrawal' THEN -ga.\"allocatedMinorUnits\"\n          WHEN 'reversal' THEN CASE reversed.\"type\" WHEN 'deposit' THEN -ga.\"allocatedMinorUnits\" WHEN 'withdrawal' THEN ga.\"allocatedMinorUnits\" ELSE 0 END\n          ELSE 0 END), 0)\n        INTO goal_balance\n        FROM \"public\".\"savings_transactions\" st\n        JOIN \"public\".\"goal_allocations\" ga ON ga.\"transactionId\" = st.\"id\"\n        LEFT JOIN \"public\".\"savings_transactions\" reversed ON reversed.\"id\" = st.\"reversedTransactionId\"\n        WHERE st.\"ownerId\" = tx.\"ownerId\" AND ga.\"goalId\" = allocation_row.\"goalId\";\n        IF goal_balance < 0 THEN RAISE EXCEPTION 'Withdrawal would exceed available savings for the goal'; END IF;\n      END IF;\n    END LOOP;\n  END IF;\n  RETURN NULL;\nEND\n$reconcile$;\n\nCREATE CONSTRAINT TRIGGER \"savings_transactions_reconcile_insert\"\nAFTER INSERT OR UPDATE ON \"public\".\"savings_transactions\"\nDEFERRABLE INITIALLY DEFERRED\nFOR EACH ROW EXECUTE FUNCTION \"public\".\"reconcile_savings_transaction\"();\n\nCREATE CONSTRAINT TRIGGER \"goal_allocations_reconcile_change\"\nAFTER INSERT OR UPDATE OR DELETE ON \"public\".\"goal_allocations\"\nDEFERRABLE INITIALLY DEFERRED\nFOR EACH ROW EXECUTE FUNCTION \"public\".\"reconcile_savings_transaction\"();"
+        "sql": "CREATE OR REPLACE FUNCTION \"public\".\"reconcile_savings_transaction\"()\nRETURNS trigger\nLANGUAGE plpgsql\nSECURITY DEFINER\nSET search_path = public, pg_temp\nAS $reconcile$\nDECLARE\n  tx \"public\".\"savings_transactions\"%ROWTYPE;\n  original \"public\".\"savings_transactions\"%ROWTYPE;\n  allocated_total bigint;\n  overall_balance bigint;\n  goal_balance bigint;\n  unallocated_balance bigint;\n  allocation_row record;\nBEGIN\n  IF TG_TABLE_NAME = 'savings_transactions' THEN\n    SELECT * INTO tx FROM \"public\".\"savings_transactions\" WHERE \"id\" = NEW.\"id\";\n  ELSE\n    SELECT t.* INTO tx FROM \"public\".\"savings_transactions\" t\n    WHERE t.\"id\" = COALESCE(NEW.\"transactionId\", OLD.\"transactionId\");\n  END IF;\n  IF NOT FOUND THEN RETURN NULL; END IF;\n\n  PERFORM 1 FROM \"public\".\"users\" WHERE \"id\" = tx.\"ownerId\" FOR UPDATE;\n  IF tx.\"type\" = 'adjustment' THEN RAISE EXCEPTION 'Adjustment transactions are not enabled'; END IF;\n\n  SELECT COALESCE(sum(\"allocatedMinorUnits\"), 0) INTO allocated_total\n  FROM \"public\".\"goal_allocations\" WHERE \"transactionId\" = tx.\"id\";\n  IF allocated_total <> tx.\"amountMinorUnits\" THEN\n    RAISE EXCEPTION 'Allocation total % does not equal transaction amount %', allocated_total, tx.\"amountMinorUnits\";\n  END IF;\n\n  IF EXISTS (\n    SELECT 1 FROM \"public\".\"goal_allocations\" ga\n    LEFT JOIN \"public\".\"savings_goals\" sg ON sg.\"id\" = ga.\"goalId\"\n    WHERE ga.\"transactionId\" = tx.\"id\"\n      AND (ga.\"goalId\" IS NOT NULL AND sg.\"ownerId\" <> tx.\"ownerId\")\n  ) THEN RAISE EXCEPTION 'Transaction, goal, and allocation owners must agree'; END IF;\n\n  IF tx.\"type\" = 'reversal' THEN\n    SELECT * INTO original FROM \"public\".\"savings_transactions\" WHERE \"id\" = tx.\"reversedTransactionId\";\n    IF original.\"ownerId\" <> tx.\"ownerId\" OR original.\"type\" NOT IN ('deposit','withdrawal') OR original.\"amountMinorUnits\" <> tx.\"amountMinorUnits\" THEN\n      RAISE EXCEPTION 'Invalid reversal transaction';\n    END IF;\n    IF EXISTS (\n      (SELECT \"goalId\", sum(\"allocatedMinorUnits\") FROM \"public\".\"goal_allocations\" WHERE \"transactionId\" = original.\"id\" GROUP BY \"goalId\")\n      EXCEPT\n      (SELECT \"goalId\", sum(\"allocatedMinorUnits\") FROM \"public\".\"goal_allocations\" WHERE \"transactionId\" = tx.\"id\" GROUP BY \"goalId\")\n    ) OR EXISTS (\n      (SELECT \"goalId\", sum(\"allocatedMinorUnits\") FROM \"public\".\"goal_allocations\" WHERE \"transactionId\" = tx.\"id\" GROUP BY \"goalId\")\n      EXCEPT\n      (SELECT \"goalId\", sum(\"allocatedMinorUnits\") FROM \"public\".\"goal_allocations\" WHERE \"transactionId\" = original.\"id\" GROUP BY \"goalId\")\n    ) THEN RAISE EXCEPTION 'A reversal must mirror the original transaction allocations'; END IF;\n  END IF;\n\n  SELECT COALESCE(sum(CASE st.\"type\"\n    WHEN 'deposit' THEN st.\"amountMinorUnits\"\n    WHEN 'withdrawal' THEN -st.\"amountMinorUnits\"\n    WHEN 'reversal' THEN CASE reversed.\"type\" WHEN 'deposit' THEN -st.\"amountMinorUnits\" WHEN 'withdrawal' THEN st.\"amountMinorUnits\" ELSE 0 END\n    ELSE 0 END), 0)\n  INTO overall_balance\n  FROM \"public\".\"savings_transactions\" st\n  LEFT JOIN \"public\".\"savings_transactions\" reversed ON reversed.\"id\" = st.\"reversedTransactionId\"\n  WHERE st.\"ownerId\" = tx.\"ownerId\";\n  IF overall_balance < 0 THEN RAISE EXCEPTION 'Withdrawal would exceed overall available savings'; END IF;\n\n  IF tx.\"type\" = 'withdrawal' THEN\n    FOR allocation_row IN\n      SELECT \"goalId\", sum(\"allocatedMinorUnits\") AS amount\n      FROM \"public\".\"goal_allocations\" WHERE \"transactionId\" = tx.\"id\" GROUP BY \"goalId\"\n    LOOP\n      IF allocation_row.\"goalId\" IS NULL THEN\n        SELECT COALESCE(sum(CASE st.\"type\"\n          WHEN 'deposit' THEN ga.\"allocatedMinorUnits\"\n          WHEN 'withdrawal' THEN -ga.\"allocatedMinorUnits\"\n          WHEN 'reversal' THEN CASE reversed.\"type\" WHEN 'deposit' THEN -ga.\"allocatedMinorUnits\" WHEN 'withdrawal' THEN ga.\"allocatedMinorUnits\" ELSE 0 END\n          ELSE 0 END), 0)\n        INTO unallocated_balance\n        FROM \"public\".\"savings_transactions\" st\n        JOIN \"public\".\"goal_allocations\" ga ON ga.\"transactionId\" = st.\"id\"\n        LEFT JOIN \"public\".\"savings_transactions\" reversed ON reversed.\"id\" = st.\"reversedTransactionId\"\n        WHERE st.\"ownerId\" = tx.\"ownerId\" AND ga.\"goalId\" IS NULL;\n        IF unallocated_balance < 0 THEN RAISE EXCEPTION 'Withdrawal would exceed available unallocated savings'; END IF;\n      ELSE\n        SELECT COALESCE(sum(CASE st.\"type\"\n          WHEN 'deposit' THEN ga.\"allocatedMinorUnits\"\n          WHEN 'withdrawal' THEN -ga.\"allocatedMinorUnits\"\n          WHEN 'reversal' THEN CASE reversed.\"type\" WHEN 'deposit' THEN -ga.\"allocatedMinorUnits\" WHEN 'withdrawal' THEN ga.\"allocatedMinorUnits\" ELSE 0 END\n          ELSE 0 END), 0)\n        INTO goal_balance\n        FROM \"public\".\"savings_transactions\" st\n        JOIN \"public\".\"goal_allocations\" ga ON ga.\"transactionId\" = st.\"id\"\n        LEFT JOIN \"public\".\"savings_transactions\" reversed ON reversed.\"id\" = st.\"reversedTransactionId\"\n        WHERE st.\"ownerId\" = tx.\"ownerId\" AND ga.\"goalId\" = allocation_row.\"goalId\";\n        IF goal_balance < 0 THEN RAISE EXCEPTION 'Withdrawal would exceed available savings for the goal'; END IF;\n      END IF;\n    END LOOP;\n  END IF;\n  RETURN NULL;\nEND\n$reconcile$;\nREVOKE ALL ON FUNCTION \"public\".\"reconcile_savings_transaction\"() FROM PUBLIC;\nREVOKE ALL ON FUNCTION \"public\".\"reconcile_savings_transaction\"() FROM app_user;\nDROP TRIGGER IF EXISTS \"savings_transactions_reconcile_insert\" ON \"public\".\"savings_transactions\";\nDROP TRIGGER IF EXISTS \"goal_allocations_reconcile_change\" ON \"public\".\"goal_allocations\";\nCREATE CONSTRAINT TRIGGER \"savings_transactions_reconcile_insert\"\nAFTER INSERT OR UPDATE ON \"public\".\"savings_transactions\"\nDEFERRABLE INITIALLY DEFERRED\nFOR EACH ROW EXECUTE FUNCTION \"public\".\"reconcile_savings_transaction\"();\nCREATE CONSTRAINT TRIGGER \"goal_allocations_reconcile_change\"\nAFTER INSERT OR UPDATE OR DELETE ON \"public\".\"goal_allocations\"\nDEFERRABLE INITIALLY DEFERRED\nFOR EACH ROW EXECUTE FUNCTION \"public\".\"reconcile_savings_transaction\"();"
       }
     ],
     "postcheck": [

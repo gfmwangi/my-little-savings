@@ -175,9 +175,3 @@ policy_update goal_owner_update {
   using = sql`"ownerId" = current_setting('app.user_id', true)::uuid`
   withCheck = sql`"ownerId" = current_setting('app.user_id', true)::uuid`
 }
-
-policy_delete goal_owner_delete {
-  target = SavingsGoal
-  roles = [app_user]
-  using = sql`"ownerId" = current_setting('app.user_id', true)::uuid`
-}
